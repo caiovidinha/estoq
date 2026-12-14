@@ -54,7 +54,7 @@ export default function PlanoQuitacao({ lista }) {
   useEffect(() => {
     let salvo = {};
     try { salvo = JSON.parse(localStorage.getItem(CHAVE) || '{}'); } catch { /* ignora */ }
-    setCfg({ extra: '', aporte: '0', reserva: '2.000', estrategia: 'avalanche', taxas: {}, casamentoPrimeiro: true, ...salvo });
+    setCfg({ extra: null, aporte: '0', reserva: '2.000', estrategia: 'avalanche', taxas: {}, casamentoPrimeiro: true, ...salvo });
   }, []);
   useEffect(() => { if (cfg) localStorage.setItem(CHAVE, JSON.stringify(cfg)); }, [cfg]);
 
@@ -66,7 +66,8 @@ export default function PlanoQuitacao({ lista }) {
     return Math.max(0, Math.floor(media / 100) * 100);
   }, [fluxo]);
   useEffect(() => {
-    if (cfg && cfg.extra === '' && sobraMedia != null) setCfg((c) => ({ ...c, extra: sobraMedia.toLocaleString('pt-BR') }));
+    // Sugere a sobra projetada só na primeira vez; depois o campo é do usuário (pode apagar à vontade)
+    if (cfg && cfg.extra == null && sobraMedia != null) setCfg((c) => ({ ...c, extra: sobraMedia.toLocaleString('pt-BR') }));
   }, [sobraMedia, cfg]);
 
   const set = (campo, v) => setCfg((c) => ({ ...c, [campo]: v }));
@@ -119,12 +120,12 @@ export default function PlanoQuitacao({ lista }) {
             <Interruptor ligado={Boolean(cfg.casamentoPrimeiro)} aoMudar={(v) => set('casamentoPrimeiro', v)} rotulo="Casamento primeiro"
               descricao={cfg.casamentoPrimeiro ? `Antecipações começam em ${nomeCompetencia(somarMeses(competenciaAtual(), inicioExtra))}` : 'Antecipa desde já'} />
           )}
-          {!casamentoPrimeiro && <CampoValor id="aporte" rotulo="Usar do saldo hoje" valor={cfg.aporte} aoMudar={(v) => set('aporte', v)}
+          {!casamentoPrimeiro && casamento !== undefined && <CampoValor id="aporte" rotulo="Usar do saldo hoje" valor={cfg.aporte} aoMudar={(v) => set('aporte', v)}
             dica={aporteSeguro != null ? (aporteSeguro > 0 ? `Dá para usar até ${brl(aporteSeguro)} sem furar a reserva` : 'Agora não: o saldo já está comprometido com as faturas de dez/jan') : undefined} />}
           {aporteSeguro != null && aporte > aporteSeguro && (
             <p className="-mt-2 text-xs text-amber-600 dark:text-amber-400">Acima disso a conta pode ficar abaixo da reserva em algum momento dos próximos meses.</p>
           )}
-          <CampoValor id="extra" rotulo="A mais por mês" valor={cfg.extra} aoMudar={(v) => set('extra', v)}
+          <CampoValor id="extra" rotulo="A mais por mês" valor={cfg.extra ?? ''} aoMudar={(v) => set('extra', v)}
             dica={sobraMedia != null ? `Sua sobra projetada é de ${brl(sobraMedia)}/mês` : undefined} />
           <CampoValor id="reserva" rotulo="Reserva mínima na conta" valor={cfg.reserva} aoMudar={(v) => set('reserva', v)} />
           <div>

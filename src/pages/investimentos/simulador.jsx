@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Estrutura from '@/components/layout/Estrutura';
 import AbasInvestimentos from '@/components/investimentos/Abas';
 import { Cartao, TituloSecao, Rotulo, Aviso } from '@/components/ui/Basicos';
@@ -41,11 +41,14 @@ export default function Simulador() {
   const [renda, setRenda] = useState('10.000');
   const [retirada, setRetirada] = useState('4');
 
+  // Preenche com o patrimônio da carteira uma única vez; depois o campo é do usuário
+  const preenchido = useRef(false);
   useEffect(() => {
-    if (data?.patrimonioTotal != null && patrimonio === '') {
+    if (!preenchido.current && data?.patrimonioTotal != null) {
+      preenchido.current = true;
       setPatrimonio(Math.round(data.patrimonioTotal).toLocaleString('pt-BR'));
     }
-  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [data]);
 
   const c = useMemo(() => {
     const pv = parseValor(patrimonio);
