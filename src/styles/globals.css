@@ -2,68 +2,35 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-    --foreground-rgb: 0, 0, 0;
-    --background-start-rgb: 214, 219, 220;
-    --background-end-rgb: 255, 255, 255;
-}
-
-/* Forçar tema claro sempre, sem modo escuro */
-body {
-    color: rgb(0, 0, 0);
-    background: #f3f4f6;
-}
-
-/* Garantir que todos os textos sejam escuros por padrão */
-* {
-    color: inherit;
-}
-
-/* Classes de utilidade para garantir contraste */
-.text-default {
-    color: rgb(0, 0, 0);
-}
-
-.bg-default {
-    background-color: #f3f4f6;
-}
-
-@keyframes slideUp {
-  from { transform: translateY(100%); opacity: 0.6; }
-  to   { transform: translateY(0);    opacity: 1;   }
-}
-
-/* Prevenir zoom em inputs no iOS (font-size < 16px causa zoom) */
-input, textarea {
-    font-size: 16px !important;
-}
-
-/* Melhorar responsividade de todos os selects/dropdowns */
-select {
-    /* Aumentar área de toque no mobile */
-    min-height: 44px;
+@layer base {
+  :root {
+    color-scheme: light dark;
     -webkit-tap-highlight-color: transparent;
-    /* Melhorar performance de clique */
-    touch-action: manipulation;
-    /* Garantir que o select seja totalmente clicável */
-    cursor: pointer;
-    /* Fonte mínima de 16px previne zoom no iOS */
-    font-size: 16px;
+  }
+  body {
+    @apply bg-zinc-50 font-sans text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100;
+  }
+  /* iOS dá zoom em campos com fonte menor que 16px */
+  input, select, textarea { font-size: 16px; }
+  @media (min-width: 768px) {
+    input, select, textarea { font-size: 14px; }
+  }
+  :focus-visible { @apply outline-none ring-2 ring-marca-500 ring-offset-2 ring-offset-zinc-50 dark:ring-offset-zinc-950; }
 }
 
-/* Estados hover e focus melhorados */
-select:hover {
-    opacity: 0.9;
+@layer components {
+  .cartao { @apply rounded-2xl border border-zinc-200/80 bg-white shadow-cartao dark:border-zinc-800 dark:bg-zinc-900; }
+  .rotulo { @apply text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400; }
+  .campo {
+    @apply block w-full rounded-xl border border-zinc-300 bg-white px-3 py-2.5 text-zinc-900 placeholder:text-zinc-400
+      focus:border-marca-500 focus:outline-none focus:ring-2 focus:ring-marca-500/20
+      dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100;
+  }
+  .num { font-variant-numeric: tabular-nums; }
+  .pb-seguro { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
+  .rolagem-fina { scrollbar-width: thin; }
 }
 
-select:focus {
-    outline: 2px solid #8b5cf6;
-    outline-offset: 2px;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; }
 }
-
-/* Melhorar as options dentro do select */
-select option {
-    padding: 10px;
-    font-size: 16px;
-}
-

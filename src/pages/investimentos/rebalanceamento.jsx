@@ -1,317 +1,81 @@
-import React, { useState, useEffect } from 'react';
-import InvestimentoTabs from '@/components/investimentos/InvestimentoTabs';
-import { BsGraphUp } from 'react-icons/bs';
-import { HiRefresh, HiExclamation, HiCheckCircle, HiArrowUp, HiArrowDown } from 'react-icons/hi';
+import { useMemo, useState } from 'react';
+import Estrutura from '@/components/layout/Estrutura';
+import AbasInvestimentos from '@/components/investimentos/Abas';
+import {
+  Cartao, TituloSecao, Esqueleto, ErroCarga, Selo, Rotulo, Aviso,
+} from '@/components/ui/Basicos';
+import Valor from '@/components/ui/Valor';
+import { useApi } from '@/lib/cliente';
+import { brl, parseValor } from '@/lib/format';
 
-const fmt = (v) =>
-  (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const fmtPct = (v) => `${(v || 0).toFixed(1).replace('.', ',')}%`;
 
-const fmtPct = (v) => {
-  const n = v || 0;
-  return (n >= 0 ? '+' : '') + n.toFixed(1).replace('.', ',') + '%';
-};
-
-const STATUS_CONFIG = {
-  subponderado:    { label: 'Subponderado', color: 'text-yellow-700 bg-yellow-50 border-yellow-200' },
-  superponderado:  { label: 'Superponderado', color: 'text-red-600 bg-red-50 border-red-100' },
-  ok:              { label: 'Balanceado', color: 'text-green-700 bg-green-50 border-green-200' },
-};
-
-function AllocationBar({ atual, alvo }) {
-  const max = Math.max(atual, alvo, 1);
-  return (
-    <div className="flex items-center gap-2 mt-1">
-      <div className="flex-1 relative h-2 bg-gray-100 rounded-full overflow-visible">
-        {/* Atual */}
-        <div
-          className="absolute top-0 left-0 h-2 rounded-full bg-purple-500"
-          style={{ width: `${Math.min((atual / max) * 100, 100)}%` }}
-        />
-        {/* Alvo marker */}
-        {alvo > 0 && (
-          <div
-            className="absolute top-[-3px] w-0.5 h-[14px] bg-gray-700 rounded"
-            style={{ left: `${Math.min((alvo / max) * 100, 100)}%` }}
-            title={`Alvo: ${alvo.toFixed(1)}%`}
-          />
-        )}
-      </div>
-    </div>
-  );
+/** Distribui um aporte entre as classes abaixo do alvo, aproximando cada uma da meta. */
+function distribuirAporte(recs, patrimonio, aporte) {
+  const total = patrimonio + aporte;
+  const falta = recs.map((r) => ({ tipo: r.tipo, falta: Math.max(0, (r.alvoPct / 100) * total - r.valorAtual) }));
+  const soma = falta.reduce((t, f) => t + f.falta, 0);
+  if (!soma) return [];
+  return falta.filter((f) => f.falta > 0).map((f) => ({ tipo: f.tipo, valor: (f.falta / soma) * aporte }));
 }
 
-function AporteCalculator({ recomendacoes, patrimonioTotal }) {
+export default function Rebalanceamento() {
+  const { data, error, mutate } = useApi('/api/investimentos/rebalanceamento', { revalidateOnFocus: false });
   const [aporte, setAporte] = useState('');
-
-  const aporteNum = parseFloat(
-    (aporte || '0').replace(/\./g, '').replace(',', '.')
-  ) || 0;
-
-  const totalFuturo = patrimonioTotal + aporteNum;
-
-  // Calculate how much to invest in each category so the total portfolio
-  // reaches the target allocation after the contribution.
-  const sugestoes = React.useMemo(() => {
-    if (aporteNum <= 0 || recomendacoes.length === 0) return [];
-
-    // How much each category needs to reach its target in the future portfolio
-    const investimentos = recomendacoes
-      .filter((r) => r.alvoPct > 0)
-      .map((r) => ({
-        tipo: r.tipo,
-        needed: Math.max(0, totalFuturo * (r.alvoPct / 100) - r.valorAtual),
-      }))
-      .filter((r) => r.needed > 0);
-
-    if (investimentos.length === 0) return [];
-
-    const totalNeeded = investimentos.reduce((s, r) => s + r.needed, 0);
-    // If total needed > aporte, distribute proportionally
-    const scale = totalNeeded > aporteNum ? aporteNum / totalNeeded : 1;
-
-    return investimentos.map((r) => ({
-      tipo: r.tipo,
-      valor: r.needed * scale,
-      pctAporte: ((r.needed * scale) / aporteNum) * 100,
-    }));
-  }, [aporteNum, recomendacoes, patrimonioTotal, totalFuturo]);
-
-  return (
-    <div className="bg-white rounded-lg border p-4">
-      <h3 className="font-bold text-gray-700 mb-3">Onde investir no próximo aporte?</h3>
-
-      <div className="flex gap-2 mb-4">
-        <div className="flex-1">
-          <label className="text-xs text-gray-500 block mb-1">Valor do aporte (R$)</label>
-          <input
-            type="text"
-            value={aporte}
-            onChange={(e) => setAporte(e.target.value)}
-            placeholder="Ex: 2.000"
-            className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-purple-400"
-          />
-        </div>
-      </div>
-
-      {aporteNum > 0 && sugestoes.length > 0 && (
-        <div className="space-y-2">
-          {sugestoes.map((s) => (
-            <div key={s.tipo} className="flex items-center justify-between p-3 bg-purple-50 rounded-lg">
-              <div>
-                <p className="font-semibold text-gray-800 text-sm">{s.tipo}</p>
-                <p className="text-xs text-gray-500">{s.pctAporte.toFixed(0)}% do aporte</p>
-              </div>
-              <p className="text-lg font-bold text-purple-700">{fmt(s.valor)}</p>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {aporteNum > 0 && sugestoes.length === 0 && (
-        <p className="text-sm text-green-600 flex items-center gap-2">
-          <HiCheckCircle size={16} />
-          Carteira já está balanceada! Invista em qualquer categoria.
-        </p>
-      )}
-
-      {aporteNum <= 0 && (
-        <p className="text-sm text-gray-400 text-center py-2">
-          Digite um valor para ver a sugestão de alocação
-        </p>
-      )}
-    </div>
+  const valorAporte = parseValor(aporte);
+  const plano = useMemo(
+    () => (data && valorAporte > 0 ? distribuirAporte(data.recomendacoes, data.patrimonioTotal, valorAporte) : []),
+    [data, valorAporte],
   );
-}
-
-export default function RebalanceamentoPage() {
-  const [dados, setDados] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const fetchDados = async () => {
-    try {
-      const res = await fetch('/api/investimentos/rebalanceamento');
-      const json = await res.json();
-      if (json.success) {
-        setDados(json);
-        setError(null);
-      } else {
-        setError(json.error || 'Erro ao carregar dados');
-      }
-    } catch {
-      setError('Erro de conexão');
-    }
-  };
-
-  useEffect(() => {
-    fetchDados().finally(() => setLoading(false));
-  }, []);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await fetchDados();
-    setRefreshing(false);
-  };
 
   return (
-    <main className="bg-gray-100 min-h-screen pb-8">
-      <title>Rebalanceamento — CF</title>
-
-      <div className="flex items-center justify-between px-4 pt-4 pb-2">
-        <div className="flex items-center gap-2">
-          <BsGraphUp size={22} className="text-purple-700" />
-          <h1 className="text-xl font-bold text-gray-800">Investimentos</h1>
-        </div>
-        <button
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50"
-        >
-          <HiRefresh size={20} className={refreshing ? 'animate-spin' : ''} />
-        </button>
-      </div>
-
-      <InvestimentoTabs />
-
-      {loading && (
-        <div className="flex justify-center items-center py-20 text-gray-400">Carregando...</div>
-      )}
-      {error && (
-        <div className="mx-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
-          {error}
-        </div>
-      )}
-
-      {!loading && !error && dados && (
-        <div className="px-4 space-y-4">
-          {/* No target sheet warning */}
-          {!dados.temAlvo && (
-            <div className="flex items-start gap-3 p-4 bg-yellow-50 border border-yellow-200 rounded-lg text-sm text-yellow-800">
-              <HiExclamation size={18} className="shrink-0 mt-0.5" />
-              <div>
-                <p className="font-semibold">Alocação alvo não configurada</p>
-                <p className="text-yellow-700 mt-0.5">
-                  Crie uma aba <strong>Alocacao</strong> no Google Sheets com duas colunas:
-                  <strong> Tipo</strong> (ex: &quot;Ação&quot;) e <strong>% Alvo</strong> (ex: 40).
-                  Os valores devem somar 100.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Summary */}
-          <div className="bg-white rounded-lg border p-4">
-            <p className="text-xs text-gray-500 mb-1">Patrimônio Total</p>
-            <p className="text-2xl font-bold text-gray-900">{fmt(dados.patrimonioTotal)}</p>
-          </div>
-
-          {/* Allocation table */}
-          <div className="bg-white rounded-lg border p-4">
-            <h2 className="font-bold text-gray-700 mb-4">Alocação Atual vs Alvo</h2>
-            <div className="space-y-4">
-              {dados.recomendacoes.length > 0 ? (
-                dados.recomendacoes.map((r) => {
-                  const cfg = STATUS_CONFIG[r.status];
-                  return (
-                    <div key={r.tipo} className="border-b last:border-0 pb-4 last:pb-0">
-                      <div className="flex items-center justify-between mb-1">
-                        <div className="flex items-center gap-2">
-                          <p className="font-semibold text-gray-800">{r.tipo}</p>
-                          <span
-                            className={`text-xs px-2 py-0.5 rounded-full border font-semibold ${cfg.color}`}
-                          >
-                            {cfg.label}
-                          </span>
-                        </div>
-                        <div className="text-right">
-                          <p className="text-sm font-bold text-gray-800">{fmt(r.valorAtual)}</p>
-                          <p className="text-xs text-gray-500">
-                            {r.atualPct.toFixed(1)}%
-                            {r.alvoPct > 0 && (
-                              <>
-                                {' '}→ alvo {r.alvoPct.toFixed(0)}%{' '}
-                                <span
-                                  className={`font-semibold ${
-                                    r.diffPct > 0 ? 'text-yellow-600' : r.diffPct < 0 ? 'text-red-500' : 'text-green-600'
-                                  }`}
-                                >
-                                  ({r.diffPct >= 0 ? '+' : ''}{r.diffPct.toFixed(1)}%)
-                                </span>
-                              </>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                      {r.alvoPct > 0 && (
-                        <AllocationBar atual={r.atualPct} alvo={r.alvoPct} />
-                      )}
-                    </div>
-                  );
-                })
-              ) : (
-                // No target — just show current
-                Object.entries(dados.alocacaoAtual).map(([tipo, pct]) => (
-                  <div key={tipo} className="flex items-center justify-between border-b last:border-0 pb-3 last:pb-0">
-                    <p className="font-semibold text-gray-800">{tipo}</p>
-                    <div className="text-right">
-                      <p className="text-sm font-bold">{fmt(dados.patrimonioPorTipo[tipo] || 0)}</p>
-                      <p className="text-xs text-gray-500">{pct.toFixed(1)}%</p>
-                    </div>
+    <Estrutura titulo="Investimentos" subtitulo="Alocação atual × alvo (aba Alocacao)">
+      <AbasInvestimentos />
+      {error && <ErroCarga erro={error} tentar={() => mutate()} />}
+      {!data && !error && <Esqueleto className="h-64 rounded-2xl" />}
+      {data && !data.temAlvo && <Aviso tom="info">Defina os percentuais-alvo na aba Alocacao da planilha.</Aviso>}
+      {data && (
+        <div className="grid gap-4 lg:grid-cols-5">
+          <Cartao className="p-4 md:p-5 lg:col-span-3">
+            <TituloSecao>Classes</TituloSecao>
+            <ul className="space-y-4">
+              {data.recomendacoes.map((r) => (
+                <li key={r.tipo}>
+                  <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
+                    <span className="font-medium">{r.tipo}</span>
+                    <span className="text-zinc-500">
+                      <span className="num font-semibold text-zinc-800 dark:text-zinc-200">{fmtPct(r.atualPct)}</span> de {fmtPct(r.alvoPct)}
+                      {r.status !== 'ok' && <Selo tom={r.status === 'subponderado' ? 'ambar' : 'neutro'} className="ml-2">{r.status === 'subponderado' ? 'abaixo' : 'acima'}</Selo>}
+                    </span>
                   </div>
-                ))
-              )}
+                  <div className="relative h-2.5 overflow-hidden rounded-full bg-zinc-100 dark:bg-zinc-800" role="img" aria-label={`${r.tipo}: ${fmtPct(r.atualPct)} atual, alvo ${fmtPct(r.alvoPct)}`}>
+                    <div className="h-full rounded-full bg-marca-500 dark:bg-marca-400" style={{ width: `${Math.min(100, r.atualPct)}%` }} />
+                    <div className="absolute inset-y-0 w-0.5 bg-zinc-900 dark:bg-zinc-100" style={{ left: `${Math.min(99.5, r.alvoPct)}%` }} title="alvo" />
+                  </div>
+                  <p className="mt-1 text-xs text-zinc-500"><Valor valor={r.valorAtual} cor="neutro" /> hoje</p>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-4 text-xs text-zinc-500">Barra: quanto a classe pesa hoje. Traço: o alvo.</p>
+          </Cartao>
+          <Cartao className="h-fit p-4 md:p-5 lg:col-span-2">
+            <TituloSecao>Onde colocar o próximo aporte</TituloSecao>
+            <Rotulo htmlFor="aporte">Valor do aporte</Rotulo>
+            <div className="relative mb-4">
+              <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400">R$</span>
+              <input id="aporte" inputMode="decimal" value={aporte} onChange={(e) => setAporte(e.target.value.replace(/[^\d,.]/g, ''))} placeholder="1.000,00" className="campo num pl-10" />
             </div>
-
-            {dados.temAlvo && (
-              <div className="mt-4 pt-3 border-t flex items-center gap-4 text-xs text-gray-500">
-                <span className="flex items-center gap-1">
-                  <span className="inline-block w-3 h-1.5 bg-purple-500 rounded-sm" />
-                  Atual
-                </span>
-                <span className="flex items-center gap-1">
-                  <span className="inline-block w-0.5 h-3 bg-gray-700 rounded-sm" />
-                  Alvo
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* Summary recommendations */}
-          {dados.temAlvo && dados.recomendacoes.some((r) => r.status !== 'ok') && (
-            <div className="bg-white rounded-lg border p-4">
-              <h3 className="font-bold text-gray-700 mb-3">Resumo das ações sugeridas</h3>
-              <div className="space-y-2">
-                {dados.recomendacoes
-                  .filter((r) => r.status !== 'ok')
-                  .map((r) => (
-                    <div key={r.tipo} className="flex items-center gap-2 text-sm">
-                      {r.status === 'subponderado' ? (
-                        <HiArrowUp size={14} className="text-yellow-600 shrink-0" />
-                      ) : (
-                        <HiArrowDown size={14} className="text-red-500 shrink-0" />
-                      )}
-                      <p className="text-gray-700">
-                        <strong>{r.tipo}</strong>{' '}
-                        {r.status === 'subponderado'
-                          ? `está ${Math.abs(r.diffPct).toFixed(1)}pp abaixo do alvo — priorize aportes`
-                          : `está ${Math.abs(r.diffPct).toFixed(1)}pp acima do alvo — evite novos aportes`}
-                      </p>
-                    </div>
-                  ))}
-              </div>
-            </div>
-          )}
-
-          {/* Aporte calculator */}
-          {dados.temAlvo && (
-            <AporteCalculator
-              recomendacoes={dados.recomendacoes}
-              patrimonioTotal={dados.patrimonioTotal}
-            />
-          )}
+            {plano.length > 0 ? (
+              <ul className="space-y-2 text-sm">
+                {plano.map((p) => (
+                  <li key={p.tipo} className="flex justify-between"><span>{p.tipo}</span><span className="num font-semibold">{brl(p.valor)}</span></li>
+                ))}
+              </ul>
+            ) : valorAporte > 0 ? <p className="text-sm text-zinc-500">A carteira já está no alvo; divida o aporte conforme os percentuais.</p>
+              : <p className="text-sm text-zinc-500">Digite um valor para ver a divisão que mais aproxima a carteira do alvo, sem vender nada.</p>}
+          </Cartao>
         </div>
       )}
-    </main>
+    </Estrutura>
   );
 }

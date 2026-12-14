@@ -1,256 +1,93 @@
-import React, { useState, useEffect } from 'react';
-import InvestimentoTabs from '@/components/investimentos/InvestimentoTabs';
-import CarteiraPieChart from '@/components/investimentos/CarteiraPieChart';
-import InvestimentoChat from '@/components/investimentos/InvestimentoChat';
-import { HiRefresh, HiTrendingUp, HiTrendingDown } from 'react-icons/hi';
-import { BsGraphUp } from 'react-icons/bs';
+import { BsGraphUpArrow } from 'react-icons/bs';
+import Estrutura from '@/components/layout/Estrutura';
+import AbasInvestimentos from '@/components/investimentos/Abas';
+import {
+  Cartao, TituloSecao, Esqueleto, ErroCarga, Vazio, Selo,
+} from '@/components/ui/Basicos';
+import Valor from '@/components/ui/Valor';
+import { BarrasHorizontais } from '@/components/ui/Graficos';
+import { useApi } from '@/lib/cliente';
+import { brl, pct } from '@/lib/format';
 
-const fmt = (v) =>
-  (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const pctNum = (v) => `${(v || 0).toFixed(2).replace('.', ',')}%`;
 
-const fmtPct = (v) => {
-  const n = v || 0;
-  return (n >= 0 ? '+' : '') + n.toFixed(2).replace('.', ',') + '%';
-};
-
-const GainBadge = ({ value, pct }) => {
-  const positive = value >= 0;
-  return (
-    <span
-      className={`inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-full
-        ${positive ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}
-    >
-      {positive ? <HiTrendingUp size={12} /> : <HiTrendingDown size={12} />}
-      {fmt(value)} ({fmtPct(pct)})
-    </span>
-  );
-};
-
-export default function InvestimentosDashboard() {
-  const [dados, setDados] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [refreshing, setRefreshing] = useState(false);
-
-  const fetchDados = async () => {
-    try {
-      const res = await fetch('/api/investimentos/patrimonio');
-      const json = await res.json();
-      if (json.success) {
-        setDados(json);
-        setError(null);
-      } else {
-        setError(json.error || 'Erro ao carregar dados');
-      }
-    } catch {
-      setError('Erro ao carregar dados de patrimônio');
-    }
-  };
-
-  useEffect(() => {
-    fetchDados().finally(() => setLoading(false));
-  }, []);
-
-  const handleRefresh = async () => {
-    setRefreshing(true);
-    await fetchDados();
-    setRefreshing(false);
-  };
-
-  const top5 = dados?.ativos?.slice(0, 5) || [];
-  const patrimonioTotal = dados?.patrimonioTotal || 0;
+export default function Carteira() {
+  const { data, error, mutate } = useApi('/api/investimentos/patrimonio', { revalidateOnFocus: false });
+  const ativos = (data?.ativos || []).slice().sort((a, b) => b.valorAtual - a.valorAtual);
+  const porTipo = Object.entries(data?.patrimonioPorTipo || {}).sort((a, b) => b[1] - a[1]);
 
   return (
-    <main className="bg-gray-100 min-h-screen pb-8">
-      <title>Investimentos - CF</title>
-
-      {/* Page header */}
-      <div className="flex items-center justify-between px-4 pt-4 pb-2">
-        <div className="flex items-center gap-2">
-          <BsGraphUp size={22} className="text-purple-700" />
-          <h1 className="text-xl font-bold text-gray-800">Investimentos</h1>
-        </div>
-        <button
-          onClick={handleRefresh}
-          disabled={refreshing}
-          className="text-gray-400 hover:text-gray-600 transition-colors disabled:opacity-50"
-          title="Atualizar cotações"
-        >
-          <HiRefresh size={20} className={refreshing ? 'animate-spin' : ''} />
-        </button>
-      </div>
-
-      <InvestimentoTabs />
-
-      {loading && (
-        <div className="flex justify-center items-center py-20 text-gray-400">
-          Carregando...
-        </div>
-      )}
-
-      {error && (
-        <div className="mx-4 p-4 bg-red-50 border border-red-200 rounded-lg text-red-600 text-sm">
-          {error}
-        </div>
-      )}
-
-      {!loading && !error && dados && (
+    <Estrutura titulo="Investimentos" subtitulo="Carteira da aba Carteira, com cotações da Brapi">
+      <AbasInvestimentos />
+      {error && <ErroCarga erro={error} tentar={() => mutate()} />}
+      {!data && !error && <div className="grid gap-3 md:grid-cols-3">{[1, 2, 3].map((i) => <Esqueleto key={i} className="h-24 rounded-2xl" />)}</div>}
+      {data && (
         <>
-          {/* Summary cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 px-4 mb-4">
-            {/* Patrimônio Total */}
-            <div className="bg-white rounded-lg border p-4">
-              <p className="text-xs text-gray-500 mb-1">Patrimônio Total</p>
-              <p className="text-2xl font-bold text-gray-900">{fmt(dados.patrimonioTotal)}</p>
-              <p className="text-xs text-gray-400 mt-1">Custo: {fmt(dados.custoTotalGeral)}</p>
-            </div>
-
-            {/* Variação Hoje */}
-            <div className="bg-white rounded-lg border p-4">
-              <p className="text-xs text-gray-500 mb-1">Variação Hoje</p>
-              <p
-                className={`text-2xl font-bold ${
-                  dados.variacaoHoje >= 0 ? 'text-green-600' : 'text-red-600'
-                }`}
-              >
-                {fmt(dados.variacaoHoje)}
-              </p>
-              <p className="text-xs text-gray-400 mt-1">Ativos com cotação em tempo real</p>
-            </div>
-
-            {/* Ganho/Perda Total */}
-            <div className="bg-white rounded-lg border p-4">
-              <p className="text-xs text-gray-500 mb-1">Ganho / Perda Total</p>
-              <p
-                className={`text-2xl font-bold ${
-                  dados.ganhoTotal >= 0 ? 'text-green-600' : 'text-red-600'
-                }`}
-              >
-                {fmt(dados.ganhoTotal)}
-              </p>
-              <p
-                className={`text-xs font-semibold mt-1 ${
-                  dados.ganhoPorcentagem >= 0 ? 'text-green-500' : 'text-red-500'
-                }`}
-              >
-                {fmtPct(dados.ganhoPorcentagem)} sobre o custo
-              </p>
-            </div>
+          <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-4">
+            <Cartao className="col-span-2 p-4 md:col-span-1">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">Patrimônio</p>
+              <Valor valor={data.patrimonioTotal} cor="neutro" className="text-2xl font-bold" />
+            </Cartao>
+            <Cartao className="p-4">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">Investido</p>
+              <Valor valor={data.custoTotalGeral} cor="neutro" className="text-lg font-semibold" />
+            </Cartao>
+            <Cartao className="p-4">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">Rendimento</p>
+              <Valor valor={data.ganhoTotal} sinal className="text-lg font-semibold" />
+              <p className="text-xs text-zinc-500">{pctNum(data.ganhoPorcentagem)}</p>
+            </Cartao>
+            <Cartao className="p-4">
+              <p className="text-sm text-zinc-500 dark:text-zinc-400">Hoje</p>
+              <Valor valor={data.variacaoHoje} sinal className="text-lg font-semibold" />
+            </Cartao>
           </div>
 
-          {/* Allocation + Top positions + Chat */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 px-4">
-            {/* Pie chart */}
-            <div className="bg-white rounded-lg border p-4">
-              <h2 className="font-bold text-gray-700 mb-4">Alocação por Tipo</h2>
-              <CarteiraPieChart
-                patrimonioPorTipo={dados.patrimonioPorTipo}
-                total={dados.patrimonioTotal}
-              />
-              {/* Legend with values */}
-              <div className="mt-4 space-y-2">
-                {Object.entries(dados.patrimonioPorTipo).map(([tipo, valor]) => (
-                  <div key={tipo} className="flex justify-between text-sm">
-                    <span className="text-gray-600">{tipo}</span>
-                    <span className="font-semibold">
-                      {fmt(valor)}{' '}
-                      <span className="text-gray-400 font-normal">
-                        ({patrimonioTotal > 0 ? ((valor / patrimonioTotal) * 100).toFixed(1) : 0}%)
-                      </span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Top 5 positions */}
-            <div className="bg-white rounded-lg border p-4">
-              <h2 className="font-bold text-gray-700 mb-4">Maiores Posições</h2>
-              {top5.length === 0 ? (
-                <p className="text-gray-400 text-sm text-center py-8">
-                  Nenhum ativo encontrado na aba &quot;Carteira&quot; do Google Sheets.
-                </p>
-              ) : (
-                <div className="space-y-3">
-                  {top5.map((ativo) => (
-                    <div key={ativo.ticker} className="flex items-center gap-3">
-                      {ativo.logo ? (
-                        <img
-                          src={ativo.logo}
-                          alt={ativo.ticker}
-                          className="w-8 h-8 rounded-full object-contain bg-gray-100"
-                          onError={(e) => { e.target.style.display = 'none'; }}
-                        />
-                      ) : (
-                        <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center text-purple-700 text-xs font-bold">
-                          {ativo.ticker?.slice(0, 2)}
-                        </div>
-                      )}
-                      <div className="flex-1 min-w-0">
-                        <p className="font-semibold text-gray-800 text-sm">{ativo.ticker}</p>
-                        <p className="text-xs text-gray-400 truncate">{ativo.nome}</p>
-                      </div>
-                      <div className="text-right">
-                        <p className="font-semibold text-sm">{fmt(ativo.valorAtual)}</p>
-                        <GainBadge value={ativo.ganho} pct={ativo.ganhoPercent} />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* AI Chat */}
-          <div className="px-4 mt-4">
-            <InvestimentoChat />
-          </div>
-
-          {/* All assets table */}
-          {dados.ativos.length > 5 && (
-            <div className="px-4 mt-4">
-              <div className="bg-white rounded-lg border p-4">
-                <h2 className="font-bold text-gray-700 mb-4">Todos os Ativos</h2>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-gray-500 border-b">
-                        <th className="pb-2 font-medium">Ativo</th>
-                        <th className="pb-2 font-medium text-right">Qtd</th>
-                        <th className="pb-2 font-medium text-right">P. Médio</th>
-                        <th className="pb-2 font-medium text-right">Cotação</th>
-                        <th className="pb-2 font-medium text-right">Valor</th>
-                        <th className="pb-2 font-medium text-right">Ganho</th>
-                        <th className="pb-2 font-medium text-right">Peso</th>
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Cartao className="p-4 md:p-5">
+              <TituloSecao>Por tipo</TituloSecao>
+              <BarrasHorizontais itens={porTipo.map(([t, v]) => ({ rotulo: t, valor: v, extra: pct(data.patrimonioTotal ? v / data.patrimonioTotal : 0) }))} />
+            </Cartao>
+            <Cartao className="overflow-x-auto lg:col-span-2">
+              {ativos.length ? (
+                <table className="w-full min-w-[560px] text-sm">
+                  <caption className="sr-only">Ativos da carteira</caption>
+                  <thead className="bg-zinc-50 text-xs text-zinc-500 dark:bg-zinc-800/50 dark:text-zinc-400">
+                    <tr>
+                      <th scope="col" className="px-4 py-2 text-left font-medium">Ativo</th>
+                      <th scope="col" className="px-4 py-2 text-right font-medium">Valor</th>
+                      <th scope="col" className="px-4 py-2 text-right font-medium">Rendimento</th>
+                      <th scope="col" className="px-4 py-2 text-right font-medium">Peso</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
+                    {ativos.map((a) => (
+                      <tr key={a.ticker}>
+                        <td className="px-4 py-2.5">
+                          <p className="font-medium">{a.ticker}</p>
+                          <p className="text-xs text-zinc-500">
+                            {a.tipo}{a.quantidade && a.temCotacao ? ` · ${a.quantidade} × ${brl(a.precoAtual)}` : ''}
+                            {a.vencimento && ` · vence ${a.vencimento}`}
+                          </p>
+                        </td>
+                        <td className="px-4 py-2.5 text-right"><Valor valor={a.valorAtual} cor="neutro" className="font-semibold" /></td>
+                        <td className="px-4 py-2.5 text-right">
+                          <Valor valor={a.ganho} sinal />
+                          <span className="block text-xs text-zinc-500">{pctNum(a.ganhoPercent)}</span>
+                        </td>
+                        <td className="num px-4 py-2.5 text-right text-zinc-500">{pctNum(a.pesoCarteira)}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {dados.ativos.map((a) => (
-                        <tr key={a.ticker} className="border-b last:border-0 hover:bg-gray-50">
-                          <td className="py-2">
-                            <span className="font-semibold">{a.ticker}</span>
-                            <span className="text-gray-400 text-xs ml-2">{a.tipo}</span>
-                          </td>
-                          <td className="py-2 text-right text-gray-600">{a.quantidade}</td>
-                          <td className="py-2 text-right text-gray-600">{fmt(a.preco_medio)}</td>
-                          <td className="py-2 text-right">
-                            {a.temCotacao ? fmt(a.precoAtual) : <span className="text-gray-400">—</span>}
-                          </td>
-                          <td className="py-2 text-right font-semibold">{fmt(a.valorAtual)}</td>
-                          <td className={`py-2 text-right text-xs font-semibold ${a.ganho >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                            {fmtPct(a.ganhoPercent)}
-                          </td>
-                          <td className="py-2 text-right text-gray-500">{a.pesoCarteira.toFixed(1)}%</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </div>
-          )}
+                    ))}
+                  </tbody>
+                </table>
+              ) : <Vazio icone={BsGraphUpArrow} titulo="Carteira vazia">Cadastre ativos na aba Carteira.</Vazio>}
+              {ativos.some((a) => !a.temCotacao && ['Ações', 'FIIs', 'ETF', 'BDR'].includes(a.tipo)) && (
+                <p className="px-4 py-2 text-xs text-zinc-500"><Selo tom="ambar">sem cotação</Selo> Configure BRAPI_TOKEN para preços atualizados.</p>
+              )}
+            </Cartao>
+          </div>
         </>
       )}
-    </main>
+    </Estrutura>
   );
 }

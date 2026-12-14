@@ -1,6 +1,6 @@
-import { getRange } from '@/lib/sheets';
-import { getCotacoesDetalhadas, getCotacoes, getCotacoesCripto } from '@/lib/brapi';
-import { tipoParaCategoria } from '@/utils/tipoMapping';
+import { getRange } from '@/server/google';
+import { getCotacoesDetalhadas, getCotacoes, getCotacoesCripto } from '@/server/brapi';
+import { tipoParaCategoria } from '@/lib/tipoMapping';
 
 function parseCurrency(val) {
   if (!val) return 0;

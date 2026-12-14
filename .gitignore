@@ -44,3 +44,5 @@ next-env.d.ts
 
 # anotações
 categorias.txt
+# configuração local de ferramentas
+.claude/

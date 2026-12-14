@@ -1,5 +1,5 @@
-import { getRange } from '@/lib/sheets';
-import { getCotacoesDetalhadas, getCotacoes, getCotacoesCripto } from '@/lib/brapi';
+import { getRange } from '@/server/google';
+import { getCotacoesDetalhadas, getCotacoes, getCotacoesCripto } from '@/server/brapi';
 
 const TIPOS_COM_TICKER = ['ação', 'acao', 'acoes', 'fii', 'fiis', 'etf', 'etfs', 'bdr'];
 const TIPOS_CRIPTO = ['cripto', 'criptomoeda', 'crypto'];

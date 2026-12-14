@@ -1,5 +1,5 @@
-import { getRange } from '@/lib/sheets';
-import { getCotacoesDetalhadas, getCotacoes } from '@/lib/brapi';
+import { getRange } from '@/server/google';
+import { getCotacoesDetalhadas, getCotacoes } from '@/server/brapi';
 
 function parseCurrency(val) {
   if (!val) return 0;

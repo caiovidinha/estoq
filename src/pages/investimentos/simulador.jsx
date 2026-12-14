@@ -1,358 +1,112 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import InvestimentoTabs from '@/components/investimentos/InvestimentoTabs';
-import { BsGraphUp } from 'react-icons/bs';
-import { TbFlame } from 'react-icons/tb';
-import {
-  Chart as ChartJS,
-  CategoryScale,
-  LinearScale,
-  PointElement,
-  LineElement,
-  Filler,
-  Tooltip,
-  Legend,
-} from 'chart.js';
-import { Line } from 'react-chartjs-2';
+import { useEffect, useMemo, useState } from 'react';
+import Estrutura from '@/components/layout/Estrutura';
+import AbasInvestimentos from '@/components/investimentos/Abas';
+import { Cartao, TituloSecao, Rotulo, Aviso } from '@/components/ui/Basicos';
+import { GraficoLinha } from '@/components/ui/Graficos';
+import { useApi } from '@/lib/cliente';
+import { brl, parseValor } from '@/lib/format';
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Filler, Tooltip, Legend);
+const taxaMensal = (anualPct) => (1 + anualPct / 100) ** (1 / 12) - 1;
+const valorFuturo = (pv, pmt, r, n) => (r === 0 ? pv + pmt * n : pv * (1 + r) ** n + pmt * (((1 + r) ** n - 1) / r));
 
-const fmt = (v) =>
-  (v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
-
-const fmtNum = (v, d = 1) => (v || 0).toFixed(d).replace('.', ',');
-
-/** Compound monthly growth */
-function monthlyRate(annualPct) {
-  return Math.pow(1 + annualPct / 100, 1 / 12) - 1;
-}
-
-/** FV after n months given PV, monthly contribution PMT, monthly rate r */
-function fv(pv, pmt, r, n) {
-  if (r === 0) return pv + pmt * n;
-  return pv * Math.pow(1 + r, n) + pmt * ((Math.pow(1 + r, n) - 1) / r);
-}
-
-/** Months to reach target */
-function monthsToFIRE(pv, pmt, r, target) {
-  if (pv >= target) return 0;
-  if (r === 0) {
-    if (pmt <= 0) return Infinity;
-    return Math.ceil((target - pv) / pmt);
-  }
-  // n = log((target + pmt/r) / (pv + pmt/r)) / log(1+r)
-  const num = target + pmt / r;
+function mesesAteMeta(pv, pmt, r, meta) {
+  if (pv >= meta) return 0;
+  if (r === 0) return pmt > 0 ? Math.ceil((meta - pv) / pmt) : Infinity;
+  const num = meta + pmt / r;
   const den = pv + pmt / r;
   if (den <= 0 || num / den <= 0) return Infinity;
   return Math.ceil(Math.log(num / den) / Math.log(1 + r));
 }
 
-/** Build yearly projection data up to maxYears */
-function buildProjection(pv, pmt, r, target, maxYears = 50) {
-  const points = [];
-  const months = maxYears * 12;
-  for (let m = 0; m <= months; m += 12) {
-    const value = fv(pv, pmt, r, m);
-    points.push({ year: m / 12, value });
-    if (value >= target * 1.1) break; // stop a bit past target
-  }
-  return points;
-}
-
-const InputField = ({ label, value, onChange, prefix, suffix, hint }) => (
-  <div>
-    <label className="text-xs font-semibold text-gray-600 block mb-1">{label}</label>
-    <div className="flex items-center border border-gray-200 rounded-lg overflow-hidden focus-within:border-purple-400 transition-colors bg-white">
-      {prefix && (
-        <span className="px-3 py-2 text-sm text-gray-400 bg-gray-50 border-r border-gray-200">
-          {prefix}
-        </span>
-      )}
-      <input
-        type="text"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        className="flex-1 px-3 py-2 text-sm focus:outline-none"
-      />
-      {suffix && (
-        <span className="px-3 py-2 text-sm text-gray-400 bg-gray-50 border-l border-gray-200">
-          {suffix}
-        </span>
-      )}
+function Campo({ id, rotulo, valor, aoMudar, prefixo, sufixo, dica }) {
+  return (
+    <div>
+      <Rotulo htmlFor={id} dica={dica}>{rotulo}</Rotulo>
+      <div className="relative">
+        {prefixo && <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-zinc-400">{prefixo}</span>}
+        <input id={id} inputMode="decimal" value={valor} onChange={(e) => aoMudar(e.target.value.replace(/[^\d,.]/g, ''))}
+          className={`campo num ${prefixo ? 'pl-10' : ''} ${sufixo ? 'pr-10' : ''}`} />
+        {sufixo && <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400">{sufixo}</span>}
+      </div>
     </div>
-    {hint && <p className="text-xs text-gray-400 mt-1">{hint}</p>}
-  </div>
-);
-
-const ResultCard = ({ label, value, sub, highlight }) => (
-  <div
-    className={`rounded-lg border p-4 ${
-      highlight ? 'bg-purple-800 border-purple-700 text-white' : 'bg-white'
-    }`}
-  >
-    <p className={`text-xs mb-1 ${highlight ? 'text-purple-200' : 'text-gray-500'}`}>{label}</p>
-    <p className={`text-2xl font-bold ${highlight ? 'text-white' : 'text-gray-900'}`}>{value}</p>
-    {sub && (
-      <p className={`text-xs mt-1 ${highlight ? 'text-purple-200' : 'text-gray-400'}`}>{sub}</p>
-    )}
-  </div>
-);
-
-function parseInput(str) {
-  return parseFloat((str || '0').replace(/\./g, '').replace(',', '.')) || 0;
+  );
 }
 
-export default function SimuladorFIRE() {
-  // Load current patrimônio from API
-  const [patrimonioAPI, setPatrimonioAPI] = useState(null);
+export default function Simulador() {
+  const { data } = useApi('/api/investimentos/patrimonio', { revalidateOnFocus: false });
+  const [patrimonio, setPatrimonio] = useState('');
+  const [aporte, setAporte] = useState('2.000');
+  const [rentabilidade, setRentabilidade] = useState('10');
+  const [inflacao, setInflacao] = useState('4');
+  const [renda, setRenda] = useState('10.000');
+  const [retirada, setRetirada] = useState('4');
 
   useEffect(() => {
-    fetch('/api/investimentos/patrimonio')
-      .then((r) => r.json())
-      .then((j) => { if (j.success) setPatrimonioAPI(j.patrimonioTotal); })
-      .catch(() => {});
-  }, []);
-
-  // Inputs
-  const [patrimonio,    setPatrimonio]    = useState('');
-  const [aporte,        setAporte]        = useState('');
-  const [rendaAnual,    setRendaAnual]     = useState('10');
-  const [rendaDesejada, setRendaDesejada]  = useState('');
-  const [taxaRetirada,  setTaxaRetirada]   = useState('4');
-
-  // Pre-fill patrimônio from API on first load
-  useEffect(() => {
-    if (patrimonioAPI != null && patrimonio === '') {
-      setPatrimonio(
-        patrimonioAPI.toLocaleString('pt-BR', { maximumFractionDigits: 0 })
-      );
+    if (data?.patrimonioTotal != null && patrimonio === '') {
+      setPatrimonio(Math.round(data.patrimonioTotal).toLocaleString('pt-BR'));
     }
-  }, [patrimonioAPI]);
+  }, [data]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const calc = useMemo(() => {
-    const pv     = parseInput(patrimonio);
-    const pmt    = parseInput(aporte);
-    const rate   = parseInput(rendaAnual);
-    const renda  = parseInput(rendaDesejada);
-    const taxa   = parseInput(taxaRetirada);
+  const c = useMemo(() => {
+    const pv = parseValor(patrimonio);
+    const pmt = parseValor(aporte);
+    // Juro real: tudo fica em reais de hoje
+    const real = ((1 + parseValor(rentabilidade) / 100) / (1 + parseValor(inflacao) / 100) - 1) * 100;
+    const r = taxaMensal(real);
+    const rendaMes = parseValor(renda);
+    const taxa = parseValor(retirada);
+    if (rendaMes <= 0 || taxa <= 0) return null;
+    const meta = (rendaMes * 12) / (taxa / 100);
+    const meses = mesesAteMeta(pv, pmt, r, meta);
+    const anos = Number.isFinite(meses) ? meses / 12 : null;
+    const horizonte = Math.min(60, anos == null ? 40 : Math.ceil(anos) + 3);
+    const pontos = Array.from({ length: horizonte + 1 }, (_, a) => ({ x: a, y: valorFuturo(pv, pmt, r, a * 12) }));
+    return { pv, meta, meses, anos, real, pontos, rendaHoje: (pv * taxa) / 100 / 12 };
+  }, [patrimonio, aporte, rentabilidade, inflacao, renda, retirada]);
 
-    if (renda <= 0 || taxa <= 0) return null;
-
-    const r      = monthlyRate(rate);
-    const target = (renda * 12) / (taxa / 100);
-    const falta  = Math.max(0, target - pv);
-    const meses  = monthsToFIRE(pv, pmt, r, target);
-    const anos   = meses === Infinity ? null : meses / 12;
-    const projection = buildProjection(pv, pmt, r, target, anos == null ? 50 : Math.ceil(anos) + 5);
-
-    return { pv, pmt, r, target, falta, meses, anos, projection, renda, taxa };
-  }, [patrimonio, aporte, rendaAnual, rendaDesejada, taxaRetirada]);
-
-  const chartData = useMemo(() => {
-    if (!calc) return null;
-    const labels = calc.projection.map((p) => `${p.year.toFixed(0)}a`);
-    const values = calc.projection.map((p) => p.value);
-    const targetLine = calc.projection.map(() => calc.target);
-
-    return {
-      labels,
-      datasets: [
-        {
-          label: 'Patrimônio projetado',
-          data: values,
-          borderColor: '#6d28d9',
-          backgroundColor: 'rgba(109,40,217,0.08)',
-          fill: true,
-          tension: 0.4,
-          pointRadius: 3,
-          pointBackgroundColor: '#6d28d9',
-        },
-        {
-          label: 'Patrimônio FIRE',
-          data: targetLine,
-          borderColor: '#10b981',
-          borderDash: [6, 3],
-          borderWidth: 2,
-          pointRadius: 0,
-          fill: false,
-        },
-      ],
-    };
-  }, [calc]);
-
-  const chartOptions = {
-    responsive: true,
-    plugins: {
-      legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 11 } } },
-      tooltip: {
-        callbacks: {
-          label: (ctx) =>
-            `${ctx.dataset.label}: ${ctx.raw.toLocaleString('pt-BR', {
-              style: 'currency',
-              currency: 'BRL',
-              maximumFractionDigits: 0,
-            })}`,
-        },
-      },
-    },
-    scales: {
-      y: {
-        ticks: {
-          callback: (v) =>
-            v >= 1_000_000
-              ? `R$ ${(v / 1_000_000).toFixed(1)}M`
-              : `R$ ${(v / 1_000).toFixed(0)}k`,
-          font: { size: 10 },
-        },
-      },
-      x: { ticks: { font: { size: 10 } } },
-    },
-  };
+  const anoAtual = new Date().getFullYear();
 
   return (
-    <main className="bg-gray-100 min-h-screen pb-8">
-      <title>Simulador FIRE — CF</title>
-
-      <div className="flex items-center justify-between px-4 pt-4 pb-2">
-        <div className="flex items-center gap-2">
-          <BsGraphUp size={22} className="text-purple-700" />
-          <h1 className="text-xl font-bold text-gray-800">Investimentos</h1>
+    <Estrutura titulo="Investimentos" subtitulo="Quanto falta para viver de renda">
+      <AbasInvestimentos />
+      <div className="grid gap-4 lg:grid-cols-3">
+        <Cartao className="space-y-4 p-4 md:p-5">
+          <Campo id="pv" rotulo="Patrimônio hoje" prefixo="R$" valor={patrimonio} aoMudar={setPatrimonio} dica="da carteira" />
+          <Campo id="pmt" rotulo="Aporte por mês" prefixo="R$" valor={aporte} aoMudar={setAporte} />
+          <div className="grid grid-cols-2 gap-3">
+            <Campo id="rent" rotulo="Rentabilidade" sufixo="% a.a." valor={rentabilidade} aoMudar={setRentabilidade} />
+            <Campo id="inf" rotulo="Inflação" sufixo="% a.a." valor={inflacao} aoMudar={setInflacao} />
+          </div>
+          <Campo id="renda" rotulo="Renda mensal desejada" prefixo="R$" valor={renda} aoMudar={setRenda} dica="em valores de hoje" />
+          <Campo id="ret" rotulo="Taxa de retirada segura" sufixo="% a.a." valor={retirada} aoMudar={setRetirada} />
+        </Cartao>
+        <div className="space-y-4 lg:col-span-2">
+          {c ? (
+            <>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Cartao className="bg-marca-600 p-4 text-white dark:bg-marca-700">
+                  <p className="text-sm text-marca-100">Você chega lá em</p>
+                  <p className="text-2xl font-bold">{c.anos == null ? 'nunca' : c.meses === 0 ? 'já chegou' : `${Math.floor(c.anos)} anos${c.meses % 12 ? ` e ${c.meses % 12} m` : ''}`}</p>
+                  {c.anos != null && c.meses > 0 && <p className="text-xs text-marca-100">por volta de {anoAtual + Math.ceil(c.anos)}</p>}
+                </Cartao>
+                <Cartao className="p-4">
+                  <p className="text-sm text-zinc-500 dark:text-zinc-400">Patrimônio necessário</p>
+                  <p className="num text-xl font-bold">{brl(c.meta)}</p>
+                </Cartao>
+                <Cartao className="p-4">
+                  <p className="text-sm text-zinc-500 dark:text-zinc-400">Renda que a carteira já paga</p>
+                  <p className="num text-xl font-bold">{brl(c.rendaHoje)}<span className="text-sm font-medium text-zinc-500">/mês</span></p>
+                </Cartao>
+              </div>
+              <Cartao className="p-4 md:p-5">
+                <TituloSecao>Patrimônio projetado (em reais de hoje)</TituloSecao>
+                <GraficoLinha pontos={c.pontos} rotuloX={(p) => `ano ${p.x}`} rotuloY="Patrimônio" descricao="Patrimônio projetado ano a ano" />
+                <p className="mt-1 text-xs text-zinc-500">Juro real usado: {c.real.toFixed(2).replace('.', ',')}% a.a. Meta = renda anual ÷ taxa de retirada.</p>
+              </Cartao>
+            </>
+          ) : <Aviso tom="info">Preencha a renda desejada e a taxa de retirada.</Aviso>}
         </div>
       </div>
-
-      <InvestimentoTabs />
-
-      <div className="px-4 space-y-4">
-        {/* Inputs */}
-        <div className="bg-white rounded-lg border p-4">
-          <div className="flex items-center gap-2 mb-4">
-            <TbFlame size={18} className="text-orange-500" />
-            <h2 className="font-bold text-gray-700">Parâmetros da simulação</h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <InputField
-              label="Patrimônio atual"
-              value={patrimonio}
-              onChange={setPatrimonio}
-              prefix="R$"
-              hint={patrimonioAPI != null ? `Carteira atual: ${fmt(patrimonioAPI)}` : 'Carregando...'}
-            />
-            <InputField
-              label="Aporte mensal"
-              value={aporte}
-              onChange={setAporte}
-              prefix="R$"
-              hint="Quanto você investe por mês"
-            />
-            <InputField
-              label="Rentabilidade esperada"
-              value={rendaAnual}
-              onChange={setRendaAnual}
-              suffix="% a.a."
-              hint="Histórico do IBOVESPA: ~13% nominal, ~7% real"
-            />
-            <InputField
-              label="Renda passiva desejada"
-              value={rendaDesejada}
-              onChange={setRendaDesejada}
-              prefix="R$"
-              suffix="/mês"
-              hint="Quanto você quer retirar por mês ao atingir FIRE"
-            />
-            <InputField
-              label="Taxa de retirada segura"
-              value={taxaRetirada}
-              onChange={setTaxaRetirada}
-              suffix="% a.a."
-              hint="Regra dos 4% (safe withdrawal rate)"
-            />
-          </div>
-        </div>
-
-        {/* Results */}
-        {calc ? (
-          <>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-              <ResultCard
-                label="Patrimônio FIRE"
-                value={fmt(calc.target)}
-                sub={`${calc.taxa}% retirada ao ano`}
-                highlight
-              />
-              <ResultCard
-                label="Falta acumular"
-                value={fmt(calc.falta)}
-                sub={`${((calc.falta / calc.target) * 100).toFixed(0)}% do alvo`}
-              />
-              <ResultCard
-                label="Tempo estimado"
-                value={
-                  calc.anos == null
-                    ? '∞'
-                    : calc.anos < 1
-                    ? `${calc.meses} meses`
-                    : `${fmtNum(calc.anos)} anos`
-                }
-                sub={calc.anos != null ? `≈ ${new Date().getFullYear() + Math.ceil(calc.anos)} anos` : 'Aumente o aporte'}
-              />
-              <ResultCard
-                label="Renda mensal alvo"
-                value={fmt(calc.renda)}
-                sub="Renda passiva ao atingir FIRE"
-              />
-            </div>
-
-            {/* Chart */}
-            {chartData && (
-              <div className="bg-white rounded-lg border p-4">
-                <h3 className="font-bold text-gray-700 mb-4">Projeção do patrimônio</h3>
-                <Line data={chartData} options={chartOptions} />
-              </div>
-            )}
-
-            {/* Milestones */}
-            {calc.anos != null && (
-              <div className="bg-white rounded-lg border p-4">
-                <h3 className="font-bold text-gray-700 mb-3">Marcos da jornada</h3>
-                <div className="space-y-2">
-                  {[25, 50, 75, 100].map((pct) => {
-                    const targetPct = calc.target * (pct / 100);
-                    const mesesPct = monthsToFIRE(calc.pv, calc.pmt, calc.r, targetPct);
-                    const anosPct = mesesPct === Infinity ? null : mesesPct / 12;
-                    const anoCalendario = anosPct != null ? new Date().getFullYear() + Math.ceil(anosPct) : null;
-                    return (
-                      <div key={pct} className="flex items-center gap-3">
-                        <div className="w-12 text-xs font-bold text-purple-700 shrink-0">{pct}%</div>
-                        <div className="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-purple-400 rounded-full"
-                            style={{ width: `${pct}%` }}
-                          />
-                        </div>
-                        <div className="text-right shrink-0 min-w-[120px]">
-                          <span className="text-xs text-gray-700 font-semibold">{fmt(targetPct)}</span>
-                          <span className="text-xs text-gray-400 ml-2">
-                            {anoCalendario ? `≈ ${anoCalendario}` : '—'}
-                          </span>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </>
-        ) : (
-          <div className="bg-white rounded-lg border p-8 text-center text-gray-400 text-sm">
-            Preencha a renda mensal desejada para ver a simulação
-          </div>
-        )}
-
-        <p className="text-xs text-gray-400 text-center">
-          Simulação simplificada. Não considera inflação, impostos ou variações de mercado.
-          Valores para fins de planejamento.
-        </p>
-      </div>
-    </main>
+    </Estrutura>
   );
 }

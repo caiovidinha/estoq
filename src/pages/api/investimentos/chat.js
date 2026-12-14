@@ -1,13 +1,12 @@
 /* global process */
 import OpenAI from 'openai';
-import { getRange } from '@/lib/sheets';
-import { getCotacoes, getCotacoesCripto, getCotacoesDetalhadas } from '@/lib/brapi';
+import { getRange } from '@/server/google';
+import { getCotacoes, getCotacoesCripto, getCotacoesDetalhadas } from '@/server/brapi';
 
 // Groq: OpenAI-compatible endpoint — free tier, muito rápido
-const openai = new OpenAI({
-  apiKey: process.env.GROQ_API_KEY,
-  baseURL: 'https://api.groq.com/openai/v1',
-});
+// Criado só quando há chave (o SDK falha na criação sem ela)
+let cliente = null;
+const openai = () => (cliente ||= new OpenAI({ apiKey: process.env.GROQ_API_KEY, baseURL: 'https://api.groq.com/openai/v1' }));
 
 const TIPOS_COM_TICKER = ['ação', 'acao', 'acoes', 'fii', 'fiis', 'etf', 'etfs', 'bdr'];
 const TIPOS_CRIPTO = ['cripto', 'criptomoeda', 'crypto'];
@@ -177,7 +176,7 @@ export default async function handler(req, res) {
 
   const { message, history = [] } = req.body;
   if (!message?.trim()) return res.status(400).json({ error: 'Mensagem vazia' });
-  if (!process.env.GROQ_API_KEY) return res.status(500).json({ error: 'GROQ_API_KEY não configurada' });
+  if (!process.env.GROQ_API_KEY) return res.status(503).json({ success: false, error: 'Assistente desligado: configure GROQ_API_KEY' });
 
   try {
     const [portfolioSummary, quotesContext, investorProfile] = await Promise.all([
@@ -204,7 +203,7 @@ ${quotesContext}
       { role: 'user', content: message },
     ];
 
-    const completion = await openai.chat.completions.create({
+    const completion = await openai().chat.completions.create({
       model: 'llama-3.3-70b-versatile',
       messages,
       max_tokens: 800,

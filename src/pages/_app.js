@@ -1,25 +1,21 @@
-import React from 'react'
-import Header from '@/components/Header'
-import QuickTransaction from '@/components/QuickTransaction'
-import { FormOptionsProvider } from '@/contexts/FormOptionsContext'
-import '@/styles/globals.css'
+import { Inter } from 'next/font/google';
+import { ProvedorToast } from '@/components/ui/Toast';
+import { ProvedorLancamentos } from '@/components/lancamentos/Contexto';
+import '@/styles/globals.css';
 
-// Suppress React defaultProps deprecation warnings from NextUI v1 (library issue, not app code)
-if (typeof window !== 'undefined') {
-    const originalError = console.error
-    console.error = (...args) => {
-        if (typeof args[0] === 'string' && args[0].includes('defaultProps')) return
-        originalError(...args)
-    }
-}
+const inter = Inter({ subsets: ['latin'], display: 'swap' });
 
 export default function App({ Component, pageProps }) {
-    return (
-        <FormOptionsProvider>
-            <Header>
-                <Component {...pageProps} />
-                <QuickTransaction />
-            </Header>
-        </FormOptionsProvider>
-    )
+  const conteudo = <Component {...pageProps} />;
+  return (
+    <>
+      {/* A fonte vale também para painéis abertos fora da árvore (portais) */}
+      <style jsx global>{`
+        :root { --fonte: ${inter.style.fontFamily}; }
+      `}</style>
+      <ProvedorToast>
+        {Component.semEstrutura ? conteudo : <ProvedorLancamentos>{conteudo}</ProvedorLancamentos>}
+      </ProvedorToast>
+    </>
+  );
 }
