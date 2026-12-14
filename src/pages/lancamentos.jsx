@@ -99,10 +99,10 @@ export default function Lancamentos() {
             </div>
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Alternador rotulo="Origem" opcoes={FONTES} valor={fonte} aoMudar={(v) => mudar('fonte', v === 'todas' ? '' : v)} />
-          <Alternador rotulo="Situação" opcoes={SITUACOES} valor={situacao} aoMudar={(v) => mudar('situacao', v)} />
-          <select value={categoria} onChange={(e) => mudar('categoria', e.target.value)} className="campo h-9 w-auto py-1 text-sm" aria-label="Categoria">
+        <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0">
+          <Alternador className="shrink-0" rotulo="Origem" opcoes={FONTES} valor={fonte} aoMudar={(v) => mudar('fonte', v === 'todas' ? '' : v)} />
+          <Alternador className="shrink-0" rotulo="Situação" opcoes={SITUACOES} valor={situacao} aoMudar={(v) => mudar('situacao', v)} />
+          <select value={categoria} onChange={(e) => mudar('categoria', e.target.value)} className="campo h-9 w-auto shrink-0 py-1 text-sm" aria-label="Categoria">
             <option value="">Todas as categorias</option>
             {categorias.map((c) => <option key={c.nome} value={c.nome}>{c.nome}</option>)}
           </select>
@@ -110,19 +110,20 @@ export default function Lancamentos() {
       </div>
 
       {data && data.total > 0 && (
-        <div className="mb-4 grid grid-cols-3 gap-3">
+        <Cartao className="mb-4 grid grid-cols-3 divide-x divide-zinc-100 dark:divide-zinc-800">
           {[['Entradas', data.entradas], ['Saídas', data.saidas], ['Resultado', data.entradas + data.saidas]].map(([r, v]) => (
-            <Cartao key={r} className="px-4 py-3">
+            <div key={r} className="px-3 py-2.5 sm:px-4 sm:py-3">
               <p className="text-xs text-zinc-500 dark:text-zinc-400">{r}</p>
-              <Valor valor={v} cor={r === 'Saídas' ? 'neutro' : 'auto'} className="text-base font-semibold md:text-lg" />
-            </Cartao>
+              <Valor valor={v} cor={r === 'Saídas' ? 'neutro' : 'auto'} compacto className="block text-sm font-semibold sm:hidden" />
+              <Valor valor={v} cor={r === 'Saídas' ? 'neutro' : 'auto'} className="hidden text-lg font-semibold sm:block" />
+            </div>
           ))}
-        </div>
+        </Cartao>
       )}
 
       {error && <ErroCarga erro={error} tentar={() => mutate()} />}
 
-      <Cartao className="p-2 md:p-3">
+      <Cartao className="p-1.5 md:p-3">
         {isLoading && !data && <div className="p-3"><ListaEsqueleto linhas={8} /></div>}
         {data && !grupos.length && (
           <Vazio icone={BsListUl} titulo="Nada por aqui">Nenhum lançamento com esses filtros.</Vazio>

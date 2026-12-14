@@ -9,6 +9,7 @@ import Valor from '@/components/ui/Valor';
 import ItemLancamento from '@/components/lancamentos/ItemLancamento';
 import { useLancamentos } from '@/components/lancamentos/Contexto';
 import { useApi } from '@/lib/cliente';
+import { useConfig } from '@/hooks/useConfig';
 import { brl, dataCurta, nomeCompetencia, partesISO, parseValor, pct } from '@/lib/format';
 
 function dataPorExtenso(iso) {
@@ -22,7 +23,7 @@ function DestaqueCasamento() {
   const [reserva, setReserva] = useState(null);
   useEffect(() => setReserva(parseValor(localStorage.getItem('cashflow:reserva') || '2.000')), []);
   const { data: c } = useApi(reserva == null ? null : `/api/casamento?reserva=${reserva}`);
-  if (!c || c.diasAte == null || c.diasAte < 0) return null;
+  if (!c || c.formatoInvalido || c.diasAte == null || c.diasAte < 0) return null;
   const v = c.viabilidade;
   return (
     <Link href="/casamento" className="mb-4 block rounded-2xl">
@@ -57,6 +58,7 @@ function Destaque({ icone: Icone, titulo, children, rodape, href }) {
 export default function Inicio() {
   const { data: r, error, isLoading, mutate } = useApi('/api/resumo');
   const { abrirDetalhe, efetivar, abrirNovo } = useLancamentos();
+  const { planilha } = useConfig();
 
   return (
     <Estrutura titulo="Início" subtitulo={r ? dataPorExtenso(r.hoje) : ' '}>
@@ -172,6 +174,7 @@ export default function Inicio() {
           </Cartao>
         </div>
       </div>
+      {planilha && <p className="mt-6 text-center text-xs text-zinc-400">Planilha: {planilha.titulo}</p>}
     </Estrutura>
   );
 }

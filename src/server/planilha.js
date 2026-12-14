@@ -224,7 +224,10 @@ export function montarSnapshot(valores) {
 
   // Casamento: orçamento por item (A:K) e data do casamento (N1)
   const itensCasamento = [];
-  for (let i = 1; i < casamento.length; i++) {
+  // Só lê a aba no formato novo (Item | Fornecedor | Valor | Pago antes | Pago | Agendado | Falta | Status ...)
+  const cabCasamento = (casamento[0] || []).map((c) => txt(c).toLowerCase());
+  const formatoCasamento = cabCasamento[0] === 'item' && cabCasamento[4] === 'pago' && cabCasamento[6] === 'falta';
+  for (let i = 1; formatoCasamento && i < casamento.length; i++) {
     const l = casamento[i] || [];
     const item = txt(l[0]);
     if (!item) continue;
@@ -246,7 +249,11 @@ export function montarSnapshot(valores) {
 
   return {
     lancamentos,
-    casamento: { data: data(casamento[0]?.[13]), itens: itensCasamento },
+    casamento: {
+      data: formatoCasamento ? data(casamento[0]?.[13]) : null,
+      itens: itensCasamento,
+      formatoInvalido: casamento.length > 0 && !formatoCasamento,
+    },
     config: {
       categorias,
       contas: colunaUnica(config, 3),
@@ -268,7 +275,13 @@ let cache = null; // { em, promessa }
 export async function carregarPlanilha({ fresco = false } = {}) {
   const agora = Date.now();
   if (!fresco && cache && agora - cache.em < TTL_MS) return cache.promessa;
-  const promessa = lerIntervalos(RANGES).then(montarSnapshot);
+  const promessa = lerIntervalos(RANGES)
+    .catch((err) => {
+      // Planilha sem a aba Casamento: lê o resto normalmente
+      if (!/Casamento/.test(String(err?.message))) throw err;
+      return lerIntervalos(RANGES.filter((r) => !r.startsWith('Casamento'))).then((v) => [...v, []]);
+    })
+    .then(montarSnapshot);
   cache = { em: agora, promessa };
   promessa.catch(() => { if (cache?.promessa === promessa) cache = null; });
   return promessa;

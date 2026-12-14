@@ -18,6 +18,14 @@
   :focus-visible { @apply outline-none ring-2 ring-marca-500 ring-offset-2 ring-offset-zinc-50 dark:ring-offset-zinc-950; }
 }
 
+/* Itens de grid/flex podem encolher: evita que textos longos estiquem a página no celular */
+@layer base {
+  .grid > * { min-width: 0; }
+  html, body { overflow-x: clip; }
+  /* O app tem o próprio puxar-para-atualizar */
+  html { overscroll-behavior-y: none; }
+}
+
 @layer components {
   .cartao { @apply rounded-2xl border border-zinc-200/80 bg-white shadow-cartao dark:border-zinc-800 dark:bg-zinc-900; }
   .rotulo { @apply text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400; }

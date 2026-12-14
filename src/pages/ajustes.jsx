@@ -11,12 +11,13 @@ import { useToast } from '@/components/ui/Toast';
 import { ICONES_CATEGORIA } from '@/lib/icones';
 
 export async function getServerSideProps() {
-  const id = process.env.GOOGLE_SHEETS_ID || '';
+  const { extrairIdPlanilha } = await import('@/server/google');
+  const id = extrairIdPlanilha(process.env.GOOGLE_SHEETS_ID);
   return { props: { linkPlanilha: id ? `https://docs.google.com/spreadsheets/d/${id}/edit` : null } };
 }
 
 export default function Ajustes({ linkPlanilha }) {
-  const { categorias, contas, cartoes, recarregar } = useConfig();
+  const { categorias, contas, cartoes, recarregar, planilha } = useConfig();
   const { avisar } = useToast();
   const [nome, setNome] = useState('');
   const [icone, setIcone] = useState('BsTag');
@@ -76,6 +77,8 @@ export default function Ajustes({ linkPlanilha }) {
         </Cartao>
 
         <Cartao className="p-4 md:p-5">
+          <TituloSecao>Planilha conectada</TituloSecao>
+          <p className="mb-4 text-sm"><strong>{planilha?.titulo || '…'}</strong>{planilha && <span className="text-zinc-500"> · ID terminado em {planilha.final}</span>}</p>
           <TituloSecao>Contas e cartões</TituloSecao>
           <p className="mb-1 text-sm font-medium">Contas</p>
           <p className="mb-3 text-sm text-zinc-500">{contas.join(', ') || '—'}</p>

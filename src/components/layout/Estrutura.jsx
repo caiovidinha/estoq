@@ -7,6 +7,7 @@ import { NAVEGACAO, ABAS_CELULAR, ativo } from './navegacao';
 import { useLancamentos } from '@/components/lancamentos/Contexto';
 import Folha from '@/components/ui/Folha';
 import Logo from './Logo';
+import PuxarParaAtualizar from './PuxarParaAtualizar';
 import { useConfig } from '@/hooks/useConfig';
 
 function ItemLateral({ item, pathname }) {
@@ -56,6 +57,7 @@ export default function Estrutura({ titulo, subtitulo, acoes, children, largura 
 
   return (
     <>
+      <PuxarParaAtualizar />
       <Head><title>{titulo ? `${titulo} · Cashflow` : 'Cashflow'}</title></Head>
 
       {/* Menu lateral (computador) */}

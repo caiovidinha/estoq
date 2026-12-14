@@ -11,6 +11,7 @@ export function useConfig() {
     cartoes: data?.cartoes || [],
     icones,
     modoTeste: Boolean(data?.modoTeste),
+    planilha: data?.planilha || null,
     carregando: isLoading,
     erro: error,
     recarregar: mutate,

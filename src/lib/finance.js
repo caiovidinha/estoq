@@ -444,7 +444,7 @@ export function resumoDividas(snapshot) {
  * "Falta" já desconta o que está agendado na conta (que entra na projeção do saldo).
  */
 export function resumoCasamento(snapshot, { hoje, reserva = 0, diarioPrevisto }) {
-  const { data, itens } = snapshot.casamento || { itens: [] };
+  const { data, itens, formatoInvalido = false } = snapshot.casamento || { itens: [] };
   const nossos = itens.filter((i) => lower(i.quemPaga) === 'nós' || lower(i.quemPaga) === 'nos');
   const somaDe = (lista, campo) => arred(soma(lista, (i) => i[campo]));
   const totais = {
@@ -476,6 +476,7 @@ export function resumoCasamento(snapshot, { hoje, reserva = 0, diarioPrevisto })
 
   return {
     data,
+    formatoInvalido,
     diasAte: data ? diasEntre(hoje, data) : null,
     totais,
     progresso: totais.total > 0 ? totais.pago / totais.total : 0,

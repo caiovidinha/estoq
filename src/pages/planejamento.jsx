@@ -108,14 +108,15 @@ function AbaMes({ diario }) {
           </Cartao>
 
           <Cartao className="overflow-hidden">
-            <table className="w-full text-sm">
+            <table className="w-full table-fixed text-xs sm:text-sm">
               <caption className="sr-only">Movimentação diária da conta</caption>
+              <colgroup><col className="w-[4.5rem] sm:w-28" /><col /><col /><col /></colgroup>
               <thead className="bg-zinc-50 text-xs text-zinc-500 dark:bg-zinc-800/50 dark:text-zinc-400">
                 <tr>
-                  <th scope="col" className="px-3 py-2 text-left font-medium">Dia</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Entrou</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Saiu</th>
-                  <th scope="col" className="px-3 py-2 text-right font-medium">Saldo</th>
+                  <th scope="col" className="px-2 py-2 text-left font-medium sm:px-3">Dia</th>
+                  <th scope="col" className="px-2 py-2 text-right font-medium sm:px-3">Entrou</th>
+                  <th scope="col" className="px-2 py-2 text-right font-medium sm:px-3">Saiu</th>
+                  <th scope="col" className="px-2 py-2 text-right font-medium sm:px-3">Saldo</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
@@ -125,16 +126,16 @@ function AbaMes({ diario }) {
                   return (
                     <tr key={d.data} onClick={() => d.itens && setDia(d.data)}
                       className={`${d.itens ? 'cursor-pointer hover:bg-zinc-50 dark:hover:bg-zinc-800/40' : ''} ${ehHoje ? 'bg-marca-50/70 dark:bg-marca-950/40' : ''} ${d.futuro ? 'text-zinc-500 dark:text-zinc-400' : ''}`}>
-                      <td className="px-3 py-2">
+                      <td className="px-2 py-2 sm:px-3">
                         <span className="num font-medium">{partesISO(d.data).dia}</span>
-                        {ehHoje && <Selo tom="marca" className="ml-2">hoje</Selo>}
-                        {d.itens > 0 && <span className="ml-2 text-xs text-zinc-400">{d.itens} lanç.</span>}
+                        {ehHoje && <Selo tom="marca" className="ml-1.5">hoje</Selo>}
+                        {d.itens > 0 && !ehHoje && <span className="ml-1.5 text-zinc-400" aria-label={`${d.itens} lançamentos`}>•</span>}
                       </td>
-                      <td className="px-3 py-2 text-right">{d.receitas ? <Valor valor={d.receitas} /> : <span className="text-zinc-300 dark:text-zinc-700">—</span>}</td>
-                      <td className="px-3 py-2 text-right">
+                      <td className="px-2 py-2 text-right sm:px-3">{d.receitas ? <Valor valor={d.receitas} /> : <span className="text-zinc-300 dark:text-zinc-700">—</span>}</td>
+                      <td className="px-2 py-2 text-right sm:px-3">
                         {saiu ? <Valor valor={-saiu} cor="neutro" className={d.diarioPrevisto ? 'italic' : ''} /> : <span className="text-zinc-300 dark:text-zinc-700">—</span>}
                       </td>
-                      <td className={`num px-3 py-2 text-right font-medium ${d.saldo < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{brl(d.saldo)}</td>
+                      <td className={`num px-2 py-2 text-right font-medium sm:px-3 ${d.saldo < 0 ? 'text-rose-600 dark:text-rose-400' : ''}`}>{brl(d.saldo)}</td>
                     </tr>
                   );
                 })}

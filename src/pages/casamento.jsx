@@ -192,6 +192,7 @@ export default function Casamento() {
   const { data, error, mutate } = useApi(`/api/casamento?reserva=${reserva}`);
   const [painel, setPainel] = useState(null); // { tipo: 'pagar'|'editar'|'novo', item }
   const [filtro, setFiltro] = useState('nossos');
+  const { planilha } = useConfig();
 
   const itens = useMemo(() => (data?.itens || [])
     .filter((i) => (filtro === 'nossos' ? i.nosso : !i.nosso))
@@ -205,7 +206,13 @@ export default function Casamento() {
       acoes={<Botao tamanho="p" variante="secundario" onClick={() => setPainel({ tipo: 'novo' })}><BsPlusLg /> Item</Botao>}>
       {error && <ErroCarga erro={error} tentar={() => mutate()} />}
       {!data && !error && <Esqueleto className="h-48 rounded-2xl" />}
-      {data && (
+      {data?.formatoInvalido && (
+        <Aviso tom="erro" titulo="A aba Casamento desta planilha está no formato antigo">
+          O app está conectado à planilha <strong>{planilha?.titulo || '…'}</strong>. Confira em Ajustes se é a planilha certa
+          (a nova é a “Controle Financeiro V2”) e, na Vercel, se GOOGLE_SHEETS_ID aponta para ela e se houve um novo deploy.
+        </Aviso>
+      )}
+      {data && !data.formatoInvalido && (
         <div className="space-y-4">
           <Cartao className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-6 bg-gradient-to-br from-rose-50 to-marca-50 p-5 dark:from-rose-950/40 dark:to-marca-950/40">
@@ -258,7 +265,7 @@ export default function Casamento() {
           )}
 
           <Cartao className="p-3 md:p-4">
-            <TituloSecao className="px-2" acao={
+            <TituloSecao className="px-1 sm:px-2" acao={
               <Alternador tamanho="p" rotulo="Quem paga" valor={filtro} aoMudar={setFiltro}
                 opcoes={[{ valor: 'nossos', rotulo: 'Nossos' }, { valor: 'familia', rotulo: 'Família' }]} />
             }>
@@ -268,24 +275,26 @@ export default function Casamento() {
               {itens.map((i) => {
                 const quitado = i.falta <= 0.005 && i.valor > 0;
                 return (
-                  <li key={i.linha} className="flex flex-wrap items-center gap-3 px-2 py-3">
-                    <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-center gap-2 font-medium">
-                        {i.item}
-                        {quitado
-                          ? <Selo tom="verde"><BsCheckCircleFill className="mr-1 h-3 w-3" />Pago</Selo>
-                          : <Selo tom={TOM_STATUS[i.status]}>{i.status}</Selo>}
-                      </p>
-                      <p className="text-xs text-zinc-500">
-                        {[i.fornecedor, !i.nosso ? `paga: ${i.quemPaga}` : null, i.prazo ? `prazo ${dataCurta(i.prazo, { anoRef: 0 })}` : null, i.observacoes].filter(Boolean).join(' · ') || '—'}
-                      </p>
-                      {i.valor > 0 && i.nosso && <BarraProgresso className="mt-2 h-1.5 max-w-xs" fracao={(i.pago + i.agendado) / i.valor} tom={quitado ? 'verde' : 'marca'} />}
+                  <li key={i.linha} className="px-1 py-3 sm:px-2">
+                    <div className="flex items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium leading-snug">{i.item}</p>
+                        <p className="mt-0.5 truncate text-xs text-zinc-500">
+                          {[i.fornecedor, !i.nosso ? `paga: ${i.quemPaga}` : null, i.prazo ? `prazo ${dataCurta(i.prazo, { anoRef: 0 })}` : null, i.observacoes].filter(Boolean).join(' · ') || '—'}
+                        </p>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <Valor valor={i.valor} cor="neutro" className="text-sm font-semibold" />
+                        {i.nosso && !quitado && <p className="text-xs text-zinc-500">falta <Valor valor={i.falta} cor="neutro" /></p>}
+                      </div>
                     </div>
-                    <div className="text-right text-sm">
-                      <Valor valor={i.valor} cor="neutro" className="font-semibold" />
-                      {i.nosso && !quitado && <p className="text-xs text-zinc-500">falta <Valor valor={i.falta} cor="neutro" />{i.agendado > 0 && <> · {brl(i.agendado)} agendado</>}</p>}
-                    </div>
-                    <div className="flex gap-1">
+                    {i.valor > 0 && i.nosso && <BarraProgresso className="mt-2 h-1.5" fracao={(i.pago + i.agendado) / i.valor} tom={quitado ? 'verde' : 'marca'} />}
+                    <div className="mt-2 flex items-center gap-2">
+                      {quitado
+                        ? <Selo tom="verde"><BsCheckCircleFill className="mr-1 h-3 w-3" />Pago</Selo>
+                        : <Selo tom={TOM_STATUS[i.status]}>{i.status}</Selo>}
+                      {i.agendado > 0 && <span className="text-xs text-zinc-500">{brl(i.agendado)} agendado</span>}
+                      <span className="flex-1" />
                       {i.nosso && !quitado && (
                         <Botao tamanho="p" variante="contorno" onClick={() => setPainel({ tipo: 'pagar', item: i })}><BsCashCoin /> Pagar</Botao>
                       )}

@@ -3,10 +3,28 @@ import { google } from 'googleapis';
 
 let cliente = null;
 
+/** Aceita o ID puro ou o link inteiro da planilha (com ou sem espaços/aspas). */
+export function extrairIdPlanilha(valor) {
+  const v = String(valor || '').trim().replace(/^['"]|['"]$/g, '');
+  const m = /\/d\/([a-zA-Z0-9_-]{20,})/.exec(v);
+  return m ? m[1] : v;
+}
+
 export function spreadsheetId() {
-  const id = process.env.GOOGLE_SHEETS_ID;
+  const id = extrairIdPlanilha(process.env.GOOGLE_SHEETS_ID);
   if (!id) throw new Error('GOOGLE_SHEETS_ID não configurado');
   return id;
+}
+
+let cacheTitulo = null;
+/** Título da planilha conectada (para conferir na tela de Ajustes). */
+export async function infoPlanilha() {
+  const id = spreadsheetId();
+  if (cacheTitulo?.id !== id) {
+    const meta = await getSheets().spreadsheets.get({ spreadsheetId: id, fields: 'properties.title' });
+    cacheTitulo = { id, titulo: meta.data.properties.title };
+  }
+  return { titulo: cacheTitulo.titulo, id, final: id.slice(-6) };
 }
 
 export function getSheets() {
