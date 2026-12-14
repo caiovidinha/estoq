@@ -10,6 +10,7 @@ export function useConfig() {
     contas: data?.contas || [],
     cartoes: data?.cartoes || [],
     icones,
+    modoTeste: Boolean(data?.modoTeste),
     carregando: isLoading,
     erro: error,
     recarregar: mutate,

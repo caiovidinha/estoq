@@ -7,7 +7,7 @@ export default function Logo({ so = false }) {
           <path d="M15 7h5v5" />
         </svg>
       </span>
-      {!so && <span className="text-lg font-bold tracking-tight">Estoq</span>}
+      {!so && <span className="text-lg font-bold tracking-tight">Cashflow</span>}
     </span>
   );
 }

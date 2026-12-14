@@ -1,4 +1,4 @@
-# Estoq
+# Cashflow
 
 Controle financeiro pessoal em cima da planilha **Controle Financeiro** do Google Sheets.
 A planilha continua sendo a fonte de verdade: o app lê e grava nas mesmas abas e colunas de sempre.

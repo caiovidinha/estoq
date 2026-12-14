@@ -20,7 +20,7 @@ function dataPorExtenso(iso) {
 
 function DestaqueCasamento() {
   const [reserva, setReserva] = useState(null);
-  useEffect(() => setReserva(parseValor(localStorage.getItem('estoq:reserva') || '2.000')), []);
+  useEffect(() => setReserva(parseValor(localStorage.getItem('cashflow:reserva') || '2.000')), []);
   const { data: c } = useApi(reserva == null ? null : `/api/casamento?reserva=${reserva}`);
   if (!c || c.diasAte == null || c.diasAte < 0) return null;
   const v = c.viabilidade;

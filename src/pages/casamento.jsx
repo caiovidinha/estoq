@@ -16,7 +16,7 @@ import {
 
 const TOM_STATUS = { Fechado: 'verde', 'Orçamento': 'ambar', 'A definir': 'neutro' };
 const ORDEM_STATUS = { Fechado: 0, 'Orçamento': 1, 'A definir': 2 };
-const CHAVE_RESERVA = 'estoq:reserva';
+const CHAVE_RESERVA = 'cashflow:reserva';
 
 function dataPorExtenso(iso) {
   const { ano, mes, dia } = partesISO(iso);

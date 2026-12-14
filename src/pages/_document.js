@@ -7,11 +7,11 @@ export default function Document() {
         <meta name="theme-color" content="#fafafa" media="(prefers-color-scheme: light)" />
         <meta name="theme-color" content="#09090b" media="(prefers-color-scheme: dark)" />
         <link rel="manifest" href="/manifest.json" />
-        <meta name="application-name" content="Estoq" />
+        <meta name="application-name" content="Cashflow" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
         <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-        <meta name="apple-mobile-web-app-title" content="Estoq" />
+        <meta name="apple-mobile-web-app-title" content="Cashflow" />
         <meta name="description" content="Controle financeiro pessoal" />
         <meta name="format-detection" content="telephone=no" />
         <meta name="robots" content="noindex, nofollow" />

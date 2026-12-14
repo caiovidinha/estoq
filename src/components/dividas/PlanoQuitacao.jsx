@@ -11,7 +11,7 @@ import {
 } from '@/lib/format';
 import { taxaImplicita, taxaAnual, planoDeQuitacao } from '@/lib/quitacao';
 
-const CHAVE = 'estoq:plano-quitacao';
+const CHAVE = 'cashflow:plano-quitacao';
 const fmtTaxa = (t) => `${(t * 100).toFixed(2).replace('.', ',')}%`;
 
 function CampoValor({ id, rotulo, dica, valor, aoMudar }) {

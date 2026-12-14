@@ -7,6 +7,7 @@ import { NAVEGACAO, ABAS_CELULAR, ativo } from './navegacao';
 import { useLancamentos } from '@/components/lancamentos/Contexto';
 import Folha from '@/components/ui/Folha';
 import Logo from './Logo';
+import { useConfig } from '@/hooks/useConfig';
 
 function ItemLateral({ item, pathname }) {
   const on = ativo(item.href, pathname);
@@ -45,6 +46,7 @@ export default function Estrutura({ titulo, subtitulo, acoes, children, largura 
   const { pathname } = useRouter();
   const { abrirNovo } = useLancamentos();
   const [mais, setMais] = useState(false);
+  const { modoTeste } = useConfig();
   // Dados vêm só do navegador: o conteúdo é montado no cliente para evitar diferenças de hidratação
   const [montado, setMontado] = useState(false);
   useEffect(() => setMontado(true), []);
@@ -54,7 +56,7 @@ export default function Estrutura({ titulo, subtitulo, acoes, children, largura 
 
   return (
     <>
-      <Head><title>{titulo ? `${titulo} · Estoq` : 'Estoq'}</title></Head>
+      <Head><title>{titulo ? `${titulo} · Cashflow` : 'Cashflow'}</title></Head>
 
       {/* Menu lateral (computador) */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r border-zinc-200 bg-white px-4 py-5 dark:border-zinc-800 dark:bg-zinc-900 lg:flex">
@@ -81,6 +83,11 @@ export default function Estrutura({ titulo, subtitulo, acoes, children, largura 
           </div>
         </header>
 
+        {montado && modoTeste && (
+          <div role="alert" className="bg-amber-400 px-4 py-2 text-center text-sm font-semibold text-amber-950">
+            Modo de teste: nada do que você fizer aqui é gravado na planilha (SHEETS_DRY_RUN=1).
+          </div>
+        )}
         <main className={`mx-auto ${largura} px-4 pb-28 pt-4 md:px-6 md:pt-6 lg:pb-12`}>{montado ? children : null}</main>
       </div>
 

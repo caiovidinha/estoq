@@ -1,6 +1,6 @@
 // Sessão assinada (HMAC-SHA256) — funciona no middleware (Edge) e nas rotas (Node).
 
-export const COOKIE_SESSAO = 'estoq_sessao';
+export const COOKIE_SESSAO = 'cashflow_sessao';
 export const DURACAO_SESSAO_S = 60 * 60 * 24 * 60; // 60 dias
 
 const enc = new TextEncoder();
@@ -11,7 +11,7 @@ export function senhaConfigurada() {
 
 function segredo() {
   // Trocar a senha invalida todas as sessões abertas
-  return process.env.AUTH_SECRET || `estoq:${process.env.APP_PASSWORD || ''}`;
+  return process.env.AUTH_SECRET || `cashflow:${process.env.APP_PASSWORD || ''}`;
 }
 
 function b64url(buf) {

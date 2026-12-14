@@ -1,5 +1,6 @@
 // Ajudante para rotas da API: um handler por método e erros padronizados.
 import { hojeISO } from '../lib/format.js';
+import { dryRun } from './google.js';
 
 /**
  * rota({ GET: async (req, res) => dados, POST: ... })
@@ -17,7 +18,8 @@ export function rota(handlers) {
       const dados = await fn(req, res);
       if (res.headersSent) return undefined;
       res.setHeader('Cache-Control', 'private, no-store');
-      return res.status(200).json({ ok: true, ...(dados || {}) });
+      // modoTeste avisa a interface que nada está sendo gravado
+      return res.status(200).json({ ok: true, ...(dryRun() ? { modoTeste: true } : {}), ...(dados || {}) });
     } catch (err) {
       const status = err.status || 500;
       if (status >= 500) console.error(`[api] ${req.method} ${req.url}`, err);

@@ -34,7 +34,7 @@ export default function Login() {
 
   return (
     <>
-      <Head><title>Entrar · Estoq</title></Head>
+      <Head><title>Entrar · Cashflow</title></Head>
       <main className="flex min-h-dvh items-center justify-center px-5">
         <div className="w-full max-w-sm">
           <div className="mb-8 flex justify-center"><Logo /></div>
