@@ -4,11 +4,12 @@ import {
   diasNoMes, partesISO, somarDias, diasEntre, isoDe, competenciaAtual, somarMeses,
   MESES,
 } from './format.js';
-import { INICIO_FLUXO, CATEGORIA_CARTAO, CATEGORIA_INVESTIMENTO } from './config.js';
+import { INICIO_FLUXO, CATEGORIA_CARTAO, CATEGORIA_INVESTIMENTO, CATEGORIA_TRANSFERENCIA } from './config.js';
 
 const lower = (s) => String(s || '').toLowerCase();
 const ehCartao = (l) => lower(l.categoria) === CATEGORIA_CARTAO;
 const ehInvestimento = (l) => lower(l.categoria) === CATEGORIA_INVESTIMENTO;
+export const ehTransferencia = (l) => lower(l.categoria) === CATEGORIA_TRANSFERENCIA;
 const soma = (lista, f = (l) => l.valor) => lista.reduce((s, l) => s + f(l), 0);
 const arred = (n) => Math.round(n * 100) / 100 || 0; // evita -0
 
@@ -183,6 +184,8 @@ export function fluxoDiario(snapshot, { de, ate, hoje, diarioPrevisto }) {
     return porDia.get(d);
   };
   for (const l of conta) {
+    // Transferências entre contas se anulam no saldo total
+    if (ehTransferencia(l)) continue;
     // Pendência atrasada é tratada como se acontecesse hoje
     const dia = !l.efetivado && l.data < hoje ? hoje : l.data;
     const b = bucket(dia);
@@ -316,7 +319,7 @@ export function totaisDoAno(snapshot, { ano, hoje, diarioPrevisto }) {
  * as compras já aparecem no extrato do crédito.
  */
 export function relatorio(snapshot, { de, ate, fontes = ['conta', 'credito', 'vr'], incluirPendentes = false }) {
-  const base = snapshot.lancamentos.filter((l) => fontes.includes(l.fonte) && !ehCartao(l)
+  const base = snapshot.lancamentos.filter((l) => fontes.includes(l.fonte) && !ehCartao(l) && !ehTransferencia(l)
     && (incluirPendentes || l.efetivado || l.fonte === 'credito'));
   const noPeriodo = (ini, fim) => base.filter((l) => l.data && l.data >= ini && l.data <= fim);
   const atual = noPeriodo(de, ate);

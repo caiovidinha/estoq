@@ -250,3 +250,21 @@ test('casamento: totais só da nossa parte e viabilidade até a véspera', () =>
   assert.equal(r.viabilidade.mesesAteOCasamento, 5);
   assert.equal(r.viabilidade.folga, Math.round((r.viabilidade.saldoNaVespera - 1000 - 7000) * 100) / 100);
 });
+
+test('transferências entre contas não contam como receita nem gasto', async () => {
+  const { totaisDoMes, relatorio } = await import('../src/lib/finance.js');
+  const l = (o) => ({ fonte: 'conta', efetivado: true, fixa: false, data: '2026-12-15', competencia: '2026-12', ...o });
+  const snapshot = {
+    saldos: { conta: 1000 }, diario: { alvo: 0 },
+    lancamentos: [
+      l({ tipo: 'DESPESA', categoria: 'Transferência', valor: -500, conta: 'Conta Inter' }),
+      l({ tipo: 'RECEITA', categoria: 'Transferência', valor: 500, conta: 'Caixinha' }),
+      l({ tipo: 'DESPESA', categoria: 'Alimentação', valor: -40, conta: 'Conta Inter' }),
+    ],
+  };
+  const t = totaisDoMes(snapshot, { ano: 2026, mes: 12, hoje: '2026-12-31', diarioPrevisto: 0 });
+  assert.equal(t.receitas, 0);
+  assert.equal(t.diariosReais ?? t.diarios, 40);
+  const r = relatorio(snapshot, { de: '2026-12-01', ate: '2026-12-31' });
+  assert.equal(JSON.stringify(r).includes('Transferência'), false);
+});

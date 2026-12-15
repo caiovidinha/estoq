@@ -10,6 +10,7 @@ export const INICIO_FLUXO = '2026-06-15';
 /** Categorias com papel especial nos cálculos. */
 export const CATEGORIA_CARTAO = 'cartão'; // pagamento de fatura no extrato da conta
 export const CATEGORIA_INVESTIMENTO = 'investimentos';
+export const CATEGORIA_TRANSFERENCIA = 'transferência'; // dinheiro entre contas/caixinhas: não é receita nem gasto
 
 /** Quantos meses o horizonte de saldos projeta à frente. */
 export const MESES_HORIZONTE = 9;
