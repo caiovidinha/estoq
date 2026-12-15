@@ -34,6 +34,19 @@
       focus:border-marca-500 focus:outline-none focus:ring-2 focus:ring-marca-500/20
       dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100;
   }
+  /* Campos de uma linha com a mesma altura (data e select incluídos) */
+  :where(input, select).campo { height: 2.75rem; } /* :where mantém classes como h-9 com prioridade */
+  /* O iPhone desenha input de data com estilo nativo: maior e com largura mínima própria */
+  :where(input[type='date'], input[type='time']).campo {
+    -webkit-appearance: none;
+    appearance: none;
+    min-width: 0;
+    line-height: 1.25;
+    display: flex;
+    align-items: center;
+  }
+  input[type='date'].campo::-webkit-date-and-time-value { text-align: left; margin: 0; }
+  input[type='date'].campo::-webkit-datetime-edit { padding: 0; }
   .num { font-variant-numeric: tabular-nums; }
   .pb-seguro { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
   .rolagem-fina { scrollbar-width: thin; }
