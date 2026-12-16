@@ -4,6 +4,7 @@ import {
   diasNoMes, partesISO, somarDias, diasEntre, isoDe, competenciaAtual, somarMeses,
   MESES,
 } from './format.js';
+import { pagamentosDoItem } from './casamento.js';
 import { INICIO_FLUXO, CATEGORIA_CARTAO, CATEGORIA_INVESTIMENTO, CATEGORIA_TRANSFERENCIA } from './config.js';
 
 const lower = (s) => String(s || '').toLowerCase();
@@ -484,6 +485,10 @@ export function resumoCasamento(snapshot, { hoje, reserva = 0, diarioPrevisto })
     totais,
     progresso: totais.total > 0 ? totais.pago / totais.total : 0,
     viabilidade,
-    itens: itens.map((i) => ({ ...i, nosso: nossos.includes(i) })),
+    itens: itens.map((i) => ({ ...i, nosso: nossos.includes(i), pagamentos: pagamentosDoItem(snapshot.lancamentos, i.item) })),
+    proximos: itens.flatMap((i) => pagamentosDoItem(snapshot.lancamentos, i.item)
+      .filter((l) => !l.efetivado && l.fonte === 'conta')
+      .map((l) => ({ ...l, item: i.item })))
+      .sort((a, b) => a.data.localeCompare(b.data)),
   };
 }

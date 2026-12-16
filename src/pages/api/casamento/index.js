@@ -21,6 +21,11 @@ function validarCampos(b) {
     if (!Number.isFinite(v) || v < 0) throw erro('Valor inválido');
     out.valor = Math.round(v * 100) / 100;
   }
+  if (b.pagoAntes !== undefined) {
+    const v = Number(b.pagoAntes);
+    if (!Number.isFinite(v) || v < 0) throw erro('Valor já pago inválido');
+    out.pagoAntes = Math.round(v * 100) / 100;
+  }
   if (b.status !== undefined) {
     if (!STATUS.includes(b.status)) throw erro('Status inválido');
     out.status = b.status;
@@ -52,7 +57,7 @@ export default rota({
     if (!atual || atual.item !== item) throw erro('Esse item mudou na planilha. Atualize a tela.', 409);
     const c = validarCampos(req.body);
     const n = atual.linha;
-    const mapa = { fornecedor: 'B', valor: 'C', status: 'H', quemPaga: 'I', prazo: 'J', observacoes: 'K' };
+    const mapa = { fornecedor: 'B', valor: 'C', pagoAntes: 'D', status: 'H', quemPaga: 'I', prazo: 'J', observacoes: 'K' };
     for (const [campo, col] of Object.entries(mapa)) {
       if (c[campo] === undefined) continue;
       const v = campo === 'prazo' && c.prazo ? isoParaBR(c.prazo) : c[campo];
@@ -69,7 +74,7 @@ export default rota({
     const c = validarCampos({ status: 'Orçamento', quemPaga: 'Nós', valor: 0, ...req.body });
     const n = Math.max(1, ...s.casamento.itens.map((i) => i.linha)) + 1;
     await escrever(`Casamento!A${n}:K${n}`, [[
-      item, c.fornecedor || '', c.valor, 0, ...formulas(n), c.status, c.quemPaga, c.prazo ? isoParaBR(c.prazo) : '', c.observacoes || '',
+      item, c.fornecedor || '', c.valor, c.pagoAntes || 0, ...formulas(n), c.status, c.quemPaga, c.prazo ? isoParaBR(c.prazo) : '', c.observacoes || '',
     ]]);
     invalidarPlanilha();
     return { linha: n };
