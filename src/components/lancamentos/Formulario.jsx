@@ -6,6 +6,7 @@ import { Alternador, Interruptor, Rotulo, Aviso } from '@/components/ui/Basicos'
 import { useConfig } from '@/hooks/useConfig';
 import { enviar } from '@/lib/cliente';
 import { useToast } from '@/components/ui/Toast';
+import FormTransferencia from './FormTransferencia';
 import {
   brl, hojeISO, somarDias, parseValor, nomeCompetencia, somarMeses,
 } from '@/lib/format';
@@ -144,16 +145,26 @@ export default function Formulario({ lancamento, aoSalvar }) {
   const nomeConta = f.fonte === 'credito' ? 'Cartão' : 'Conta';
   const opcoesConta = f.fonte === 'credito' ? config.cartoes.map((c) => c.nome) : config.contas;
 
+  const tipos = [{ valor: 'DESPESA', rotulo: 'Despesa' }, { valor: 'RECEITA', rotulo: 'Receita' }];
+  if (!editando) tipos.push({ valor: 'TRANSF', rotulo: 'Transferir' });
+  const seletorTipo = (
+    <Alternador rotulo="Tipo" valor={f.tipo} opcoes={tipos} className="flex-1"
+      aoMudar={(v) => setF((x) => ({ ...x, tipo: v, fonte: v === 'TRANSF' ? 'conta' : x.fonte }))} />
+  );
+
+  if (f.tipo === 'TRANSF') {
+    return (
+      <div className="space-y-5">
+        <div className="flex">{seletorTipo}</div>
+        <FormTransferencia aoSalvar={aoSalvar} />
+      </div>
+    );
+  }
+
   return (
     <form onSubmit={salvar} className="space-y-5">
       <div className="flex flex-wrap gap-2">
-        <Alternador
-          rotulo="Tipo"
-          valor={f.tipo}
-          aoMudar={(v) => set('tipo', v)}
-          opcoes={[{ valor: 'DESPESA', rotulo: 'Despesa' }, { valor: 'RECEITA', rotulo: 'Receita' }]}
-          className="flex-1"
-        />
+        {seletorTipo}
         <Alternador rotulo="Onde" valor={f.fonte} aoMudar={mudarFonte} opcoes={editando ? FONTES.filter((o) => o.valor === f.fonte) : FONTES} className="flex-1" />
       </div>
 

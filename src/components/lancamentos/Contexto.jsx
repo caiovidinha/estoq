@@ -20,7 +20,8 @@ export function ProvedorLancamentos({ children }) {
 
   const efetivar = useCallback(async (l) => {
     try {
-      await enviar(`/api/lancamentos/${encodeURIComponent(l.id)}`, 'PATCH', { versao: l.versao, efetivado: true });
+      if (l.transferencia) await enviar('/api/transferencias', 'PATCH', { id: l.id, versao: l.versao, efetivado: true });
+      else await enviar(`/api/lancamentos/${encodeURIComponent(l.id)}`, 'PATCH', { versao: l.versao, efetivado: true });
       avisar(l.tipo === 'RECEITA' ? `${l.detalhes || l.categoria}: recebido` : `${l.detalhes || l.categoria}: pago`);
     } catch (e) {
       avisar(e.message, { tom: 'erro' });

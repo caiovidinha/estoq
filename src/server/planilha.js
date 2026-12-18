@@ -1,6 +1,7 @@
 // Leitura da planilha "Controle Financeiro" num único retrato (snapshot) normalizado.
 // Todas as rotas da API calculam a partir daqui, com uma só chamada ao Google por vez.
 import { lerIntervalos } from './google.js';
+import { parearTransferencias } from '../lib/finance.js';
 import {
   serialParaISO, brParaISO, competenciaDe, numeroDoMesPlanilha, parseValor,
 } from '../lib/format.js';
@@ -115,6 +116,7 @@ export function montarSnapshot(valores) {
     ...normalizarExtrato('credito', credito),
     ...normalizarExtrato('vr', vr),
   ];
+  parearTransferencias(lancamentos);
 
   // Configurações
   const categorias = [];

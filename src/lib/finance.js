@@ -24,9 +24,34 @@ export function ordenarPorData(lista, direcao = 'desc') {
 
 // ─── Filtro de lançamentos ───────────────────────────────────────────────────
 
+/**
+ * Liga as duas pontas de cada transferência (saída numa conta, entrada na outra: mesma data,
+ * valor e descrição, categoria Transferência) em l.transferencia = { de, para, par, lado }.
+ */
+export function parearTransferencias(lancamentos) {
+  const saidas = new Map();
+  const chave = (l) => `${l.data}|${Math.abs(l.valor).toFixed(2)}|${lower(l.detalhes)}`;
+  const lista = lancamentos.filter((l) => l.fonte === 'conta' && ehTransferencia(l));
+  lista.filter((l) => l.tipo === 'DESPESA').forEach((l) => {
+    const k = chave(l);
+    if (!saidas.has(k)) saidas.set(k, []);
+    saidas.get(k).push(l);
+  });
+  lista.filter((l) => l.tipo === 'RECEITA').forEach((entrada) => {
+    const saida = saidas.get(chave(entrada))?.shift();
+    if (!saida) return;
+    const t = { de: saida.conta, para: entrada.conta };
+    saida.transferencia = { ...t, par: entrada.id, lado: 'saida' };
+    entrada.transferencia = { ...t, par: saida.id, lado: 'entrada' };
+  });
+  return lancamentos;
+}
+
 export function filtrarLancamentos(lancamentos, f = {}) {
   const busca = lower(f.busca).trim();
   return lancamentos.filter((l) => {
+    // Transferência aparece uma vez só (pela saída), a não ser que se filtre pela conta de destino
+    if (l.transferencia && (f.tipo || (l.transferencia.lado === 'entrada' && !f.conta))) return false;
     if (f.fonte && f.fonte !== 'todas' && l.fonte !== f.fonte) return false;
     if (f.tipo && l.tipo !== f.tipo) return false;
     if (f.situacao === 'efetivado' && !l.efetivado) return false;

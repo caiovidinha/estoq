@@ -1,4 +1,4 @@
-import { BsCheckLg } from 'react-icons/bs';
+import { BsCheckLg, BsArrowLeftRight } from 'react-icons/bs';
 import IconeCategoria from '@/components/ui/IconeCategoria';
 import Valor from '@/components/ui/Valor';
 import { Selo } from '@/components/ui/Basicos';
@@ -14,8 +14,15 @@ export function situacaoSelo(l, hoje = hojeISO()) {
   return { texto: l.tipo === 'RECEITA' ? 'A receber' : 'A pagar', tom: 'ambar' };
 }
 
-export function CirculoCategoria({ categoria, tipo, className = 'h-9 w-9 sm:h-10 sm:w-10' }) {
+export function CirculoCategoria({ categoria, tipo, transferencia, className = 'h-9 w-9 sm:h-10 sm:w-10' }) {
   const { icones } = useConfig();
+  if (transferencia) {
+    return (
+      <span className={`flex shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 dark:bg-sky-950/60 dark:text-sky-400 ${className}`}>
+        <BsArrowLeftRight className="h-[18px] w-[18px]" />
+      </span>
+    );
+  }
   const tom = tipo === 'RECEITA'
     ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400'
     : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300';
@@ -32,17 +39,19 @@ export function CirculoCategoria({ categoria, tipo, className = 'h-9 w-9 sm:h-10
  */
 export default function ItemLancamento({ l, aoAbrir, aoEfetivar, mostrarData = true, hoje }) {
   const selo = situacaoSelo(l, hoje);
-  const titulo = l.detalhes || l.categoria;
-  const sub = [l.detalhes ? l.categoria : null, l.fonte === 'vr' ? 'VR' : l.conta].filter(Boolean).join(' · ');
+  const t = l.transferencia;
+  const rota = t ? `${t.de} → ${t.para}` : '';
+  const titulo = t ? (l.detalhes && l.detalhes !== rota ? l.detalhes : `Para ${t.para}`) : l.detalhes || l.categoria;
+  const sub = t ? rota : [l.detalhes ? l.categoria : null, l.fonte === 'vr' ? 'VR' : l.conta].filter(Boolean).join(' · ');
   const podeEfetivar = aoEfetivar && !l.efetivado && l.fonte !== 'credito';
   return (
     <li className="flex items-center gap-2 rounded-xl px-1.5 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-800/50 sm:gap-3 sm:px-2">
       <button type="button" onClick={() => aoAbrir?.(l)} className="flex min-w-0 flex-1 items-center gap-2.5 text-left sm:gap-3">
-        <CirculoCategoria categoria={l.categoria} tipo={l.tipo} />
+        <CirculoCategoria categoria={l.categoria} tipo={l.tipo} transferencia={Boolean(t)} />
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2">
             <span className="min-w-0 flex-1 truncate text-sm font-medium">{titulo}</span>
-            <Valor valor={l.valor} cor={l.valor > 0 ? 'auto' : 'neutro'} className="shrink-0 text-sm font-semibold" />
+            <Valor valor={t ? Math.abs(l.valor) : l.valor} cor={t ? 'neutro' : l.valor > 0 ? 'auto' : 'neutro'} className="shrink-0 text-sm font-semibold" />
           </span>
           <span className="mt-0.5 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
             <span className="min-w-0 flex-1 truncate">

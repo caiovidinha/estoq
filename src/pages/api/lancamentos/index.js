@@ -19,8 +19,8 @@ export default rota({
     lista = ordenarPorData(lista, q.ordem === 'asc' ? 'asc' : 'desc');
     const limite = Math.min(500, parseInt(q.limite, 10) || 60);
     const pular = Math.max(0, parseInt(q.pular, 10) || 0);
-    const entradas = lista.filter((l) => l.valor > 0).reduce((a, l) => a + l.valor, 0);
-    const saidas = lista.filter((l) => l.valor < 0).reduce((a, l) => a + l.valor, 0);
+    const entradas = lista.filter((l) => l.valor > 0 && !l.transferencia).reduce((a, l) => a + l.valor, 0);
+    const saidas = lista.filter((l) => l.valor < 0 && !l.transferencia).reduce((a, l) => a + l.valor, 0);
     return {
       total: lista.length,
       entradas: Math.round(entradas * 100) / 100,

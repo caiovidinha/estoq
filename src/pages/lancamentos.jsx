@@ -129,7 +129,7 @@ export default function Lancamentos() {
           <Vazio icone={BsListUl} titulo="Nada por aqui">Nenhum lançamento com esses filtros.</Vazio>
         )}
         {grupos.map((g) => {
-          const totalDia = g.itens.reduce((t, l) => t + l.valor, 0);
+          const totalDia = g.itens.reduce((t, l) => t + (l.transferencia ? 0 : l.valor), 0);
           return (
             <section key={g.data} className="mb-1">
               <div className="flex items-baseline justify-between px-2 pb-1 pt-3 text-xs font-medium text-zinc-500 dark:text-zinc-400">

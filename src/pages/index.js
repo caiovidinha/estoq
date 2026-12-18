@@ -55,6 +55,29 @@ function Destaque({ icone: Icone, titulo, children, rodape, href }) {
   return href ? <Link href={href} className="block h-full rounded-2xl">{corpo}</Link> : corpo;
 }
 
+const ehCaixinha = (nome) => /caixinha|porquinho|reserva|cofrinho/i.test(nome);
+
+/** Saldo de cada conta, com as caixinhas num grupo à parte (dinheiro guardado). */
+function SaldosPorConta({ contas }) {
+  const comSaldo = contas.filter((c) => c.saldo !== 0);
+  const caixinhas = comSaldo.filter((c) => ehCaixinha(c.nome));
+  const correntes = comSaldo.filter((c) => !ehCaixinha(c.nome));
+  if (comSaldo.length < 2) return null;
+  const guardado = caixinhas.reduce((t, c) => t + c.saldo, 0);
+  const linha = (c) => <li key={c.nome} className="flex justify-between gap-2"><span className="truncate">{c.nome}</span><Valor valor={c.saldo} cor="neutro" /></li>;
+  return (
+    <div className="mt-2 space-y-2 text-xs text-zinc-500">
+      {correntes.length > 0 && <ul className="space-y-0.5">{correntes.map(linha)}</ul>}
+      {caixinhas.length > 0 && (
+        <div className="rounded-lg bg-zinc-50 px-2 py-1.5 dark:bg-zinc-800/60">
+          <p className="flex justify-between font-medium text-zinc-700 dark:text-zinc-300"><span>Guardado em caixinhas</span><Valor valor={guardado} cor="neutro" /></p>
+          <ul className="mt-0.5 space-y-0.5">{caixinhas.map((c) => linha({ ...c, nome: c.nome.replace(/^caixinha\s+/i, '') }))}</ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Inicio() {
   const { data: r, error, isLoading, mutate } = useApi('/api/resumo');
   const { abrirDetalhe, efetivar, abrirNovo } = useLancamentos();
@@ -95,13 +118,7 @@ export default function Inicio() {
             ? <>Dá para gastar <strong className="num text-zinc-800 dark:text-zinc-200">{brl(r.conta.porDia)}/dia</strong> até o fim do mês</>
             : 'Sem folga projetada para este mês')}>
           {r ? <Valor valor={r.conta.saldo} cor="neutro" className="text-3xl font-bold tracking-tight" /> : <Esqueleto className="h-9 w-40" />}
-          {r?.conta.porConta.filter((c) => c.saldo !== 0).length > 1 && (
-            <ul className="mt-2 space-y-0.5 text-xs text-zinc-500">
-              {r.conta.porConta.filter((c) => c.saldo !== 0).map((c) => (
-                <li key={c.nome} className="flex justify-between"><span>{c.nome}</span><Valor valor={c.saldo} cor="neutro" /></li>
-              ))}
-            </ul>
-          )}
+          {r && <SaldosPorConta contas={r.conta.porConta} />}
         </Destaque>
 
         <Destaque icone={BsCupHot} titulo="Vale benefícios" href="/lancamentos?fonte=vr"
